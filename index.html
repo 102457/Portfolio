@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="description" content="Interactive 3D portfolio museum built with Three.js" />
+    <title>Portfolio Museum</title>
+    <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header" role="banner">
+      <div class="brand">Portfolio Museum</div>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#/" class="nav-link">Lobby</a>
+        <a href="#/about" class="nav-link">About</a>
+        <a href="#/skills" class="nav-link">Skills</a>
+        <a href="#/projects" class="nav-link">Projects</a>
+        <button id="settingsBtn" aria-label="Open settings">⚙️</button>
+      </nav>
+    </header>
+
+    <div id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">
+      <div class="overlay-inner">
+        <h1 id="overlayTitle">Welcome to the Museum</h1>
+        <p>Explore my work in an interactive 3D museum. Use your mouse and keyboard to walk around, or follow the NPC guide.</p>
+        <div class="overlay-actions">
+          <button id="enterBtn" class="btn-primary">Enter Museum</button>
+          <button id="demoBtn" class="btn-secondary">Preview</button>
+        </div>
+        <p class="small">Press <kbd>W A S D</kbd> to move, <kbd>Click</kbd> to look around. Accessibility and settings available in the menu.</p>
+      </div>
+    </div>
+
+    <main id="main" role="main">
+      <div id="app" aria-live="polite"></div>
+    </main>
+
+    <div id="hud" class="hud" aria-hidden="false">
+      <div class="hud-item">
+        <label>Stamina</label>
+        <div class="stamina">
+          <div id="staminaBar" class="stamina-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div>
+        </div>
+      </div>
+      <div class="hud-item">
+        <button id="runToggle" class="run-toggle" aria-pressed="false" title="Toggle run (R)">Run</button>
+      </div>
+      <div class="hud-item">
+        <div id="crouchIndicator" class="crouch-indicator" aria-hidden="true"></div>
+      </div>
+      <div class="hud-item">
+        <div id="gamepadIndicator" class="gamepad-indicator" aria-hidden="true"></div>
+      </div>
+      <div id="touchControlsPlaceholder" class="hud-item" aria-hidden="true"></div>
+    </div>
+
+    <div id="controlsHint" class="controls-hint hidden" role="button" tabindex="0" aria-pressed="false">Click to look around · Press <kbd>Esc</kbd> to release</div>
+
+    <div id="loader" class="loader-overlay hidden" aria-hidden="true" role="status" aria-live="polite">
+      <div class="loader-inner">
+        <div class="spinner" aria-hidden="true"></div>
+        <div class="loader-text">Loading assets...</div>
+        <div class="progress">
+          <div id="loaderProgress" class="progress-bar" style="width:0%"></div>
+        </div>
+        <div class="loader-percent" id="loaderPercent">0%</div>
+      </div>
+    </div>
+
+    <footer class="site-footer" role="contentinfo">
+      <small>© 2026 Portfolio Museum — Built with Three.js</small>
+    </footer>
+
+    <script type="module" src="/src/ui.js"></script>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

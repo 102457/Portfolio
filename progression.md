@@ -1,0 +1,227 @@
+# Project Progression ✅
+
+This file is a single-source checklist of atomic features and tasks for the 3D museum portfolio. Each feature is one independent work item you can pick, implement, and check off. I'll update this file as I complete tasks, starting from the top of the list.
+
+> How I use this file:
+> - Items start unchecked. When a task is finished I will mark it with **[x]** and add a timestamped entry to the Progress Log below.
+> - If a task is in progress I'll add an `IN PROGRESS` note in the progress log.
+
+---
+
+## Checklist (atomic feature list)
+
+### Core Experience
+- [x] Create base Three.js scene and render loop. — Completed 2026-01-29: Minimal Vite + Three.js scaffold added (`index.html`, `src/main.js`, `src/styles.css`, `package.json`).
+- [x] Add responsive HTML shell and `index.html`. — Completed 2026-01-29: Improved `index.html`, added accessible overlay UI and `src/ui.js`, favicon (`/favicon.ico`), and responsive header/footer.
+- [x] Integrate Vite dev server and build scripts. — Completed 2026-01-29: Added `package.json` scripts (`dev`, `build`, `preview`) and CI workflow `.github/workflows/ci.yml`. Verified `npm run build` produces `dist` successfully.
+- [x] Add basic routing (single-page or hash routes) for deep links. — Completed 2026-01-29: Added `src/router.js`, nav links and camera-route transitions in `src/main.js`.
+- [x] Add environment loading spinner and progress UI. — Completed 2026-01-29: Added loader overlay markup and styles, `src/loader.js` with `LoadingManager`, and wired it to the Enter button (`src/ui.js`) and `window.startLoading` in `src/main.js`.
+
+### Player & Controls
+- [x] Implement PointerLockControls first-person entry. — Completed 2026-01-29: Added `src/player.js` to wrap `PointerLockControls`, added controls hint UI, and request pointer lock after loading completes.
+- [x] Add WASD + arrow key movement mapping. — Completed 2026-01-29: Keyboard mapping for WASD/arrow keys added, with sprint support (Shift) and velocity smoothing in `src/player.js`.
+- [x] Add smooth acceleration and damping (walking inertia). — Completed 2026-01-29: Movement now uses acceleration-limited velocity changes and smooth deceleration in `src/player.js` for more natural inertia.
+- [x] Add running/sprint toggle and stamina parameter. — Completed 2026-01-29: Sprint toggle (R) and Shift-to-sprint implemented; stamina drains while sprinting and regenerates otherwise; HUD shows stamina and run toggle in `src/hud.js` and `index.html`.
+- [x] Add jumping with gravity/predictable arc. — Completed 2026-01-29: Added vertical physics in `src/player.js` including gravity, jump impulse (Space), and simple ground collision at `y=0` with camera height `1.6`.
+- [x] Implement crouch/stand toggle (lower camera). — Completed 2026-01-29: Added hold-to-crouch (Ctrl) and toggle (C), smooth height interpolation, and HUD crouch indicator (`#crouchIndicator`).
+- [x] Add gamepad support for movement and actions. — Completed 2026-01-29: Added basic Gamepad API polling in `src/player.js` with axes mapped to movement, buttons mapped to jump/sprint/runLock; HUD `#gamepadIndicator` shows connection state.
+- [x] Add mobile touch controls (virtual joystick + tap). — Completed 2026-01-29: Added `src/touchControls.js` virtual joystick and action buttons, integrated into `src/player.js` movement/jump/sprint inputs, and added HUD indicator placeholder.
+- [x] Add keyboard-only navigation fallbacks (no pointer lock). — Completed 2026-01-29: Keyboard rotation (Q/E) and movement allowed when pointer lock is not active; `player.update` respects `allowKeyboardUnpacked` for accessibility.
+- [x] Fix crouch bounce bug — Completed 2026-01-29: Prevented snapping back to standing height when crouched by snapping to `targetHeight` (crouch or stand) in `src/player.js` ground-collision logic; added `tests/crouch.spec.js` to reproduce the behavior.
+- [ ] Add gamepad support for movement and actions.
+- [ ] Add mobile touch controls (virtual joystick + tap).
+- [ ] Add keyboard-only navigation fallbacks (no pointer lock).
+- [ ] Add customizable keybindings UI.
+
+### Movement & Physics
+- [x] Implement a capsule collider for the player. — Completed 2026-01-29: Added simple AABB-based horizontal collision (in `src/collider.js`) and integrated resolution into `src/player.js` against `window.sceneColliders`. This is a first-step collision system; next iterate to a full capsule-vs-mesh system (three-mesh-bvh) for robust coverage.
+- [ ] Add gravity and stable ground detection.
+- [ ] Add slope handling & step-climbing.
+- [ ] Add snap-to-ground correction for smooth movement.
+- [ ] Add sliding on steep surfaces.
+- [ ] Add ladder/stairs interaction support.
+
+### Collision Detection & Nav
+- [ ] Integrate three-mesh-bvh for fast collision queries.
+- [ ] Add static collider meshes for walls and floors.
+- [ ] Add per-exhibit interactable bounding volumes.
+- [ ] Add proximity triggers for UI popups.
+- [ ] Add raycast-based interaction system from camera.
+- [ ] Add debug mode to visualize colliders and rays.
+
+### Camera, Cinematics & Transitions
+- [ ] Smooth camera transitions to exhibits (dolly).
+- [ ] Implement cinematic camera focus on NPC during dialogue.
+- [ ] Add camera smoothing when turning to reduce jitter.
+- [ ] Add head-bob subtle effect toggled by settings.
+- [ ] Add depth-of-field transitions for focus moments.
+- [ ] Add UI-safe camera bounds (prevent clipping through geometry).
+
+### NPC Guide — Behavior & AI
+- [ ] Create NPC model loader and wrap in `NPC` class.
+- [ ] Implement idle, walk, gesture, and talk animations.
+- [ ] Add blendable lip-sync support for pre-recorded voice.
+- [ ] Create waypoint-based guided tour path system.
+- [ ] Implement follow/lead logic for guided tour.
+- [ ] Implement NPC approaching/interaction trigger.
+- [ ] Add basic obstacle avoidance or navmesh pathing (`three-pathfinding` or navmesh).
+- [ ] Add NPC facial expression state machine (idle, happy, explaining).
+- [ ] Add NPC gesture prompts (pointing, waving).
+- [ ] Add NPC pause-to-speak events with callbacks to UI.
+
+### Exhibits & Rooms
+- [ ] Define modular room prefabs (About, Skills, Projects, Experience, Contact).
+- [ ] Add framed artwork display system (image + metadata).
+- [ ] Add holographic screen component (emissive shader + content).
+- [ ] Add interactive 3D object exhibit type with rotation/zoom.
+- [ ] Add video panel exhibit with play/pause and captions.
+- [ ] Add external-link exhibit with preview and safe outbound link confirmation.
+- [ ] Add exhibit proximity auto-zoom camera behavior (optional, toggleable).
+- [ ] Add exhibit information overlay panels (HTML accessible).
+- [ ] Add a "featured project" podium with special animation.
+
+### Interactions & UX
+- [ ] Implement click / 'E' to interact action mapping.
+- [ ] Add hover/focus indicators for interactive objects.
+- [ ] Add hover tooltip and keyboard hint UI.
+- [ ] Add modal overlay with detailed exhibit content (focus trap).
+- [ ] Add "inspect" camera mode for close up on 3D exhibits.
+- [ ] Add bookmarking/saving exhibits to a "favorites" list.
+- [ ] Add exhibit-specific audio narration with subtitles.
+
+### Lighting & Visual Effects
+- [ ] Add HDRI environment lighting.
+- [ ] Add directional key light with soft shadows.
+- [ ] Implement area lights for display cases.
+- [ ] Add baked lightmaps for static elements.
+- [ ] Add volumetric light shafts for atrium areas.
+- [ ] Add subtle SSAO for depth enhancement.
+- [ ] Add bloom for holographic elements.
+- [ ] Add fog for depth and atmosphere.
+- [ ] Add tunable color grading LUT pipeline.
+
+### Audio & SFX
+- [ ] Add ambient background track with volume control and mute.
+- [ ] Implement positional audio for exhibits.
+- [ ] Add NPC voice-over playback with subtitles sync.
+- [ ] Add subtle footstep SFX with surface-based variation.
+- [ ] Add UI click/hover sound toggles.
+- [ ] Add area-based music transitions (room-specific ambient).
+- [ ] Add audio accessibility options (transcript download).
+
+### Guided Tour Experience
+- [ ] Add NPC tour invitation prompt on approach.
+- [ ] Add accept/refuse tour UI panel.
+- [ ] Add step-by-step tour state machine.
+- [ ] Add "skip to exhibit" controls while on tour.
+- [ ] Add tour pause/restart/stop controls.
+- [ ] Add progress indicator for the current tour step.
+- [ ] Add tour replay function to jump between visited exhibits.
+
+### Content & Authoring
+- [ ] Create JSON-driven content schema for exhibits and rooms.
+- [ ] Add admin UI or simple script to import content items.
+- [ ] Add localization support for multiple languages.
+- [ ] Add runtime content hot-reload for dev convenience.
+- [ ] Add tag-based filtering for projects/skills exhibits.
+
+### Accessibility & UX
+- [ ] Add closed captions for all audio and dialogue.
+- [ ] Add high-contrast mode toggle and accessible color palette.
+- [ ] Add reduced-motion mode to disable camera/do effects.
+- [ ] Ensure all interactive elements are reachable via keyboard-only navigation.
+- [ ] Add ARIA roles on HTML overlays and modals.
+- [ ] Add text-only fallback view of portfolio content.
+- [ ] Add adjustable UI font-size scaling.
+
+### Performance & Optimization
+- [ ] Implement model LOD switching.
+- [ ] Add DRACO compressed GLTF loading pipeline.
+- [ ] Add KTX2 texture compression support + basis universal.
+- [ ] Lazy-load distant rooms and assets (room streaming).
+- [ ] Implement frustum culling and instance rendering.
+- [ ] Add GPU-friendly shadow map settings and toggles.
+- [ ] Add profiler/perf HUD for FPS and memory.
+- [ ] Add server-side optimization hints (cache-control headers recommended).
+
+### Security & Privacy
+- [ ] Add consent banner for analytics/audio/video use.
+- [ ] Sanitize external URLs and validate before opening.
+- [ ] Ensure external content opens in new tab with `rel="noopener"`.
+- [ ] Add privacy-friendly analytics mode (opt-in).
+
+### Mobile & Cross-Device
+- [ ] Add mobile-friendly UI layout for controls and overlays.
+- [ ] Add touch gestures for inspect, rotate, and interact.
+- [ ] Add device performance detection and auto-fallback to simplified visuals.
+- [ ] Add orientation support and reflow for portrait layout.
+
+### UI & HUD
+- [ ] Add minimal HUD showing controls and tour status.
+- [ ] Add pause/settings menu for accessibility and audio controls.
+- [ ] Add subtitles area and transcript viewer.
+- [ ] Add breadcrumbs or minimap for orientation (toggleable).
+- [ ] Add on-screen hints for first-time users and onboarding.
+- [ ] Add a help/tutorial overlay the first time user enters.
+
+### Tools & Dev Experience
+- [ ] Add a debug mode with noclip and god-mode controls.
+- [ ] Add scene inspector to toggle meshes/lights visibility.
+- [ ] Add mock NPC & exhibit test data.
+- [ ] Add automated asset validation script (missing textures, size limits).
+- [ ] Add unit tests for content parsing and UI logic.
+
+### Testing & QA
+- [ ] Create cross-browser compatibility test cases.
+- [ ] Add performance budget tests (FPS thresholds).
+- [ ] Add accessibility automated checks (axe-core).
+- [ ] Add integration tests for NPC tour flow.
+- [ ] Add smoke tests for core interactions (exhibit open/close).
+
+### Analytics & Feedback
+- [ ] Add event tracking for exhibit interactions.
+- [ ] Add tour completion metric.
+- [ ] Add heatmap or pathing telemetry (privacy-respecting).
+- [ ] Add feedback form/emoji reactions for exhibits.
+
+### Deployment & CI
+- [ ] Add GitHub Actions workflow for build + deploy.
+- [ ] Add netlify/vercel/gh-pages deploy config.
+- [ ] Add SRI/asset hashing for long-term caching.
+- [ ] Add preview builds for PRs (deploy previews).
+
+### Documentation & Marketing
+- [ ] Add README with architecture overview and dev setup.
+- [ ] Add contributor docs and style guide.
+- [ ] Add asset credits and license document.
+- [ ] Add marketing-ready screenshots and a demo video.
+- [ ] Add meta tags and social card preview info.
+
+### Polishing & Nice-to-Haves
+- [ ] Add Easter eggs or discoverable interactions.
+- [ ] Add seasonal lighting/themes (holiday mode).
+- [ ] Add shareable snapshot feature (social share image).
+- [ ] Add VR/WebXR basic support for headset viewing.
+- [ ] Add AR preview mode for select exhibits via WebXR or WebAR.
+- [ ] Add multi-language voice-overs for NPC.
+- [ ] Add personalized tour generator (select topics to highlight).
+
+---
+
+## Progress Log
+- [x] Create base Three.js scene and render loop. — Completed 2026-01-29: Minimal Vite + Three.js scaffold added (`index.html`, `src/main.js`, `src/styles.css`, `package.json`).
+- [x] Add responsive HTML shell and `index.html`. — Completed 2026-01-29: Improved `index.html`, added accessible overlay UI and `src/ui.js`, favicon (`/favicon.ico`), and responsive header/footer.
+- [x] Add basic routing (single-page or hash routes) for deep links. — Completed 2026-01-29: Added `src/router.js`, nav links and camera-route transitions in `src/main.js`. (Hash routes: `/`, `/about`, `/skills`, `/projects`.)
+- [x] Integrate Vite dev server and build scripts. — Completed 2026-01-29: Added `package.json` scripts (`dev`, `build`, `preview`) and CI workflow `.github/workflows/ci.yml`. Verified `npm run build` produces `dist` successfully.
+- [x] Add environment loading spinner and progress UI. — Completed 2026-01-29: Added loader overlay markup and styles, `src/loader.js` with `LoadingManager`, and wired it to the Enter button (`src/ui.js`) and `window.startLoading` in `src/main.js`. (Loader simulates multi-file progress using repeated favicon loads.)
+- [x] Fix loader to tolerate missing/failed assets and use `favicon.ico` where available — Completed 2026-01-29: `src/loader.js` no longer rejects on single asset failure and resolves with an errors list; `src/ui.js` logs partial failures non-blockingly.
+- [x] Add smooth acceleration and damping (walking inertia). — Completed 2026-01-29: Movement now uses acceleration-limited velocity changes and smooth deceleration in `src/player.js` for more natural inertia.
+- [x] Add WASD + arrow key movement mapping. — Completed 2026-01-29: Keyboard mapping for WASD/arrow keys added, with sprint support (Shift) and velocity smoothing in `src/player.js`. (Player movement is applied when pointer lock is active.)
+- [x] Fix camera inadvertently being forced to look at the central cube — Completed 2026-01-29: `src/main.js` now avoids calling `camera.lookAt` or running route camera transitions while pointer lock is active; camera transitions sync with controls when finished.
+- [x] Fix pointer lock re-entry after pressing Esc — Completed 2026-01-29: `src/ui.js` now requests pointer lock on the Enter click (user gesture), and `#controlsHint` and the `#app` area are clickable/keyboard-accessible to re-enter pointer lock after Esc.
+- [x] Fix page layout to prevent scrolling — Completed 2026-01-29: Updated `src/styles.css` to use a flex column layout, make `#app` fill remaining viewport space, and set `body { overflow: hidden }` so the experience fits the viewport without page scroll.
+- [x] Add jumping with gravity/predictable arc. — Completed 2026-01-29: Added vertical physics in `src/player.js` including gravity, jump impulse (Space), and simple ground collision at `y=0` with camera height `1.6`. (Simple flat-ground model; later replace with collider/navmesh for accurate geometry.)
+
+---
+
+*File created: `progression.md` — Use this file as the canonical progress tracker.*

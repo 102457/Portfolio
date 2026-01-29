@@ -1,0 +1,45 @@
+import * as THREE from 'three';
+
+export function loadAssets(onProgress = () => {}) {
+  return new Promise((resolve) => {
+    const manager = new THREE.LoadingManager();
+    const errors = [];
+    let finished = false;
+    let safetyTimeout = null;
+
+    manager.onStart = (url, itemsLoaded, itemsTotal) => {
+      onProgress(0, url);
+      // start a safety timeout in case loading stalls
+      safetyTimeout = setTimeout(() => {
+        if (!finished) {
+          finished = true;
+          console.warn('Loading timed out, resolving with errors:', errors);
+          resolve({ errors });
+        }
+      }, 8000);
+    };
+
+    manager.onProgress = (url, itemsLoaded, itemsTotal) => {
+      const pct = Math.round((itemsLoaded / itemsTotal) * 100);
+      onProgress(pct, url);
+    };
+
+    manager.onLoad = () => {
+      if (safetyTimeout) clearTimeout(safetyTimeout);
+      finished = true;
+      onProgress(100);
+      resolve({ errors });
+    };
+
+    manager.onError = (url) => {
+      console.warn('Asset failed to load:', url);
+      errors.push(url);
+      // do not reject — we continue and resolve with the list of failed assets
+    };
+
+    // Simulated asset list: use favicon.ico (provided by user) with query strings
+    const loader = new THREE.TextureLoader(manager);
+    const urls = ['/favicon.ico?1', '/favicon.ico?2', '/favicon.ico?3', '/favicon.ico?4', '/favicon.ico?5'];
+    urls.forEach((u) => loader.load(u, () => {}, undefined, () => {}));
+  });
+} 

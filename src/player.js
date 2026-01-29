@@ -1,0 +1,329 @@
+import * as THREE from 'three';
+import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
+import { resolveAABBCollision, getMeshAABB } from './collider.js';
+
+export function initPlayer(camera, domElement) {
+  const controls = new PointerLockControls(camera, domElement || document.body);
+  let locked = false;
+
+  // Movement state
+  const move = { forward: false, backward: false, left: false, right: false, sprint: false, rotateLeft: false, rotateRight: false };
+  const allowKeyboardUnpacked = true; // accessibility: allow keyboard navigation even when pointer not locked
+  const rotationSpeed = 2.6; // radians/sec for keyboard rotation
+  const velocity = new THREE.Vector3();
+  const desiredVelocity = new THREE.Vector3();
+  const direction = new THREE.Vector3();
+
+  // Gamepad support
+  let gamepadConnected = false;
+  let prevGamepadButtons = [];
+  window.addEventListener('gamepadconnected', () => { gamepadConnected = true; });
+  window.addEventListener('gamepaddisconnected', () => { gamepadConnected = false; });
+
+  const maxSpeed = 4.0; // meters/sec
+  const sprintMultiplier = 1.8;
+  const acceleration = 20.0;
+  const deceleration = 10.0;
+
+  // Vertical physics (jump / gravity)
+  let verticalVelocity = 0; // meters/sec
+  const gravity = -18.0; // m/s^2 (stronger feel)
+  const jumpSpeed = 6.0; // initial jump impulse (m/s)
+  const standHeight = 1.6; // camera Y when standing on ground
+  let targetHeight = standHeight; // target camera height (for crouch)
+  const crouchHeight = 1.0; // camera Y when crouched
+  const crouchSpeed = 6.0; // meters/sec interpolation speed
+
+  // Stamina / sprint system
+  let runLock = false; // toggled run (auto-sprint)
+  const maxStamina = 5.0; // seconds of full sprint
+  let stamina = maxStamina;
+  const staminaDrain = 1.5; // stamina units drained per second while sprinting
+  const staminaRegen = 0.9; // stamina units regen per second when not sprinting
+  const minStaminaToSprint = 0.2; // minimum stamina to allow sprinting
+  let onGround = true;
+
+  // UI hint element
+  const hint = document.getElementById('controlsHint');
+
+  controls.addEventListener('lock', () => {
+    locked = true;
+    document.body.classList.add('pointer-locked');
+    if (hint) hint.classList.add('hidden');
+  });
+
+  controls.addEventListener('unlock', () => {
+    locked = false;
+    document.body.classList.remove('pointer-locked');
+    if (hint) hint.classList.remove('hidden');
+  });
+
+  function onKeyDown(e) {
+    switch (e.code) {
+      case 'KeyW': case 'ArrowUp': move.forward = true; break;
+      case 'KeyS': case 'ArrowDown': move.backward = true; break;
+      case 'KeyA': case 'ArrowLeft': move.left = true; break;
+      case 'KeyD': case 'ArrowRight': move.right = true; break;
+      case 'KeyQ': move.rotateLeft = true; break;
+      case 'KeyE': move.rotateRight = true; break;
+      case 'ShiftLeft': case 'ShiftRight': move.sprint = true; break;
+      case 'Space': // jump
+        if (onGround) {
+          verticalVelocity = jumpSpeed;
+          onGround = false;
+        }
+        break;
+      case 'ControlLeft': case 'ControlRight': // hold-to-crouch
+        targetHeight = crouchHeight;
+        window.dispatchEvent(new CustomEvent('crouchchange', { detail: { crouched: true } }));
+        break;
+      case 'KeyC': // toggle crouch
+        targetHeight = (targetHeight === crouchHeight) ? standHeight : crouchHeight;
+        window.dispatchEvent(new CustomEvent('crouchchange', { detail: { crouched: targetHeight === crouchHeight } }));
+        break;
+      case 'KeyR': // toggle run lock
+        runLock = !runLock;
+        // allow UI to react if present
+        window.dispatchEvent(new CustomEvent('runlockchange', { detail: { runLock } }));
+        break;
+    }
+  }
+  function onKeyUp(e) {
+    switch (e.code) {
+      case 'KeyW': case 'ArrowUp': move.forward = false; break;
+      case 'KeyS': case 'ArrowDown': move.backward = false; break;
+      case 'KeyA': case 'ArrowLeft': move.left = false; break;
+      case 'KeyD': case 'ArrowRight': move.right = false; break;
+      case 'KeyQ': move.rotateLeft = false; break;
+      case 'KeyE': move.rotateRight = false; break;
+      case 'ShiftLeft': case 'ShiftRight': move.sprint = false; break;
+      case 'ControlLeft': case 'ControlRight': // release hold-to-crouch
+        targetHeight = standHeight;
+        window.dispatchEvent(new CustomEvent('crouchchange', { detail: { crouched: false } }));
+        break;
+    }
+  }
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+
+  function update(delta) {
+    // Allow keyboard navigation when unlocked (accessibility)
+    const canUseKeyboard = locked || allowKeyboardUnpacked;
+
+    // Compute direction in world space based on camera orientation
+    direction.set(0, 0, 0);
+
+    // Keyboard input
+    if (move.forward) direction.z -= 1;
+    if (move.backward) direction.z += 1;
+    if (move.left) direction.x -= 1;
+    if (move.right) direction.x += 1;
+
+    // Gamepad input (merge axes)
+    const gp = (navigator.getGamepads && navigator.getGamepads()[0]) || null;
+    if (gp) {
+      gamepadConnected = true;
+      const deadzone = 0.18;
+      const ax = Math.abs(gp.axes[0]) > deadzone ? gp.axes[0] : 0; // left stick X
+      const ay = Math.abs(gp.axes[1]) > deadzone ? gp.axes[1] : 0; // left stick Y
+
+      direction.x += ax;
+      direction.z += ay;
+
+      // Buttons mapping: 0=A (jump), 1=B (sprint hold), 3=Y toggle runLock
+      const btnA = gp.buttons[0] && gp.buttons[0].pressed;
+      const btnB = gp.buttons[1] && gp.buttons[1].pressed;
+      const btnY = gp.buttons[3] && gp.buttons[3].pressed;
+
+      // Jump on rising edge
+      const prevA = prevGamepadButtons[0] || false;
+      if (btnA && !prevA && onGround) {
+        verticalVelocity = jumpSpeed;
+        onGround = false;
+      }
+
+      // Sprint hold
+      move.sprint = move.sprint || btnB;
+
+      // Toggle runLock on Y rising edge
+      const prevY = prevGamepadButtons[3] || false;
+      if (btnY && !prevY) {
+        runLock = !runLock;
+        window.dispatchEvent(new CustomEvent('runlockchange', { detail: { runLock } }));
+      }
+
+      prevGamepadButtons = gp.buttons.map(b => !!b.pressed);
+    } else {
+      gamepadConnected = false;
+    }
+
+    // Touch controls (merge axes/buttons)
+    const tc = (window.touchControls && window.touchControls.getState && window.touchControls.getState()) || null;
+    if (tc) {
+      // axes from joystick: x left/right, y up/down (forward/back)
+      direction.x += tc.x || 0;
+      direction.z += (tc.y || 0);
+
+      if (tc.jump && !prevTouchJump && onGround) {
+        verticalVelocity = jumpSpeed;
+        onGround = false;
+      }
+      prevTouchJump = !!tc.jump;
+
+      move.sprint = move.sprint || !!tc.sprint;
+    }
+
+    if (direction.lengthSq() > 0) {
+      direction.normalize();
+
+      // Transform direction from camera space to world space (ignore y)
+      const camDir = new THREE.Vector3();
+      camera.getWorldDirection(camDir);
+      camDir.y = 0;
+      camDir.normalize();
+
+      const right = new THREE.Vector3();
+      right.crossVectors(camDir, new THREE.Vector3(0, 1, 0)).normalize();
+
+      // desired velocity in world space
+      desiredVelocity.copy(camDir).multiplyScalar(-direction.z).add(right.multiplyScalar(direction.x));
+      desiredVelocity.normalize();
+
+      // Determine if sprint is active (either hold shift OR runLock) and enough stamina
+      const sprintActive = (move.sprint || runLock) && (stamina > minStaminaToSprint);
+      const speed = maxSpeed * (sprintActive ? sprintMultiplier : 1);
+      desiredVelocity.multiplyScalar(speed);
+
+      // if sprinting, drain stamina
+      if (sprintActive) {
+        stamina = Math.max(0, stamina - staminaDrain * delta);
+        if (stamina === 0) runLock = false; // auto-disable runLock when stamina depleted
+      } else {
+        // regen stamina
+        stamina = Math.min(maxStamina, stamina + staminaRegen * delta);
+      }
+
+      // accelerate towards desired velocity with acceleration limit (meters/sec^2)
+      const dv = desiredVelocity.clone().sub(velocity);
+      const maxDeltaV = acceleration * delta;
+      if (dv.length() > maxDeltaV) dv.setLength(maxDeltaV);
+      velocity.add(dv);
+    } else {
+      // smooth deceleration (apply deceleration as a force towards zero)
+      const decel = Math.min(1, deceleration * delta);
+      velocity.multiplyScalar(Math.max(0, 1 - decel));
+      // tiny clamp to avoid jitter
+      if (velocity.length() < 0.001) velocity.set(0, 0, 0);
+
+      // regen stamina when not moving or not sprinting
+      stamina = Math.min(maxStamina, stamina + staminaRegen * delta);
+    }
+
+    // Apply horizontal movement to the controls object
+    const moveDelta = velocity.clone().multiplyScalar(delta);
+    if (canUseKeyboard) controls.getObject().position.add(moveDelta);
+
+    // Basic collision resolution (AABB horizontal) against scene colliders
+    if (window.sceneColliders && window.sceneColliders.length) {
+      const pos = controls.getObject().position;
+      const playerRadius = 0.35;
+      const push = new THREE.Vector3(0, 0, 0);
+      // Use player's mid-height (camera is at head height) so vertical overlap with short obstacles is detected
+      const posForCollision = pos.clone();
+      posForCollision.y -= (standHeight * 0.5);
+
+      let landedOnCollider = false;
+      // First pass: check for landing/snapping to top surfaces
+      window.sceneColliders.forEach((m) => {
+        try {
+          const box = getMeshAABB(m);
+          if (!box) return;
+          const feetY = pos.y - standHeight; // player's foot world Y (relative to standing height)
+          if (verticalVelocity <= 0 && feetY <= box.max.y + 0.05 && feetY >= box.min.y - 1.0) {
+            if (pos.x >= box.min.x - playerRadius && pos.x <= box.max.x + playerRadius && pos.z >= box.min.z - playerRadius && pos.z <= box.max.z + playerRadius) {
+              // snap to collider top using current `targetHeight` so crouch state is honored
+              controls.getObject().position.y = box.max.y + targetHeight;
+              verticalVelocity = 0;
+              onGround = true;
+              landedOnCollider = true;
+            }
+          }
+        } catch (e) {
+          // ignore
+        }
+      });
+
+      // Recompute position for collision checks after any snapping
+      const posAfterSnap = controls.getObject().position.clone();
+      const posForCollisionAfter = posAfterSnap.clone();
+      posForCollisionAfter.y -= (standHeight * 0.5);
+
+      // Second pass: horizontal push-outs using updated position
+      window.sceneColliders.forEach((m) => {
+        const p = resolveAABBCollision(posForCollisionAfter, playerRadius, m);
+        if (p.lengthSq() > 0) push.add(p);
+      });
+
+      if (push.lengthSq() > 0) {
+        controls.getObject().position.add(push);
+        // Project velocity away from push direction to avoid sticking
+        const pushDir = push.clone().normalize();
+        const velAlong = pushDir.multiplyScalar(velocity.dot(pushDir));
+        velocity.sub(velAlong);
+      }
+    }
+
+    // Keyboard rotation when unlocked
+    if (!locked && (move.rotateLeft || move.rotateRight)) {
+      const dir = (move.rotateRight ? 1 : 0) - (move.rotateLeft ? 1 : 0);
+      controls.getObject().rotation.y -= dir * rotationSpeed * delta;
+    }
+
+    // Vertical physics -- integrate vertical velocity and apply to camera Y
+    verticalVelocity += gravity * delta;
+    const newY = controls.getObject().position.y + verticalVelocity * delta;
+
+    // Smoothly interpolate camera target height for crouching
+    const currentY = controls.getObject().position.y;
+    const heightDelta = targetHeight - currentY;
+    if (Math.abs(heightDelta) > 0.001 && onGround) {
+      // Move towards target height smoothly when on ground
+      const maxDelta = crouchSpeed * delta * Math.sign(heightDelta);
+      const applied = Math.abs(maxDelta) > Math.abs(heightDelta) ? heightDelta : maxDelta;
+      controls.getObject().position.y = currentY + applied;
+      // when moving the camera height, keep vertical velocity zero
+      verticalVelocity = 0;
+      onGround = true;
+    } else {
+      // Apply vertical physics and ground collision against flat ground at y=0
+      // Determine the effective ground target (crouch or stand)
+      const groundY = Math.min(targetHeight, standHeight); // if target lower (crouching), allow lower ground
+      if (newY <= groundY) {
+        // Snap to the current targetHeight (crouch or stand)
+        controls.getObject().position.y = targetHeight;
+        verticalVelocity = 0;
+        onGround = true;
+      } else {
+        controls.getObject().position.y = newY;
+        onGround = false;
+      }
+    }
+  }
+
+  // expose a small API
+  const api = {
+    lock() { controls.lock(); },
+    unlock() { controls.unlock(); },
+    isLocked() { return locked || !!window.__FORCE_LOCKED; },
+    getControls() { return controls; },
+    update,
+    getStatus() { return { stamina, maxStamina, runLock, onGround, crouched: targetHeight === crouchHeight, gamepadConnected }; },
+    toggleRunLock() { runLock = !runLock; window.dispatchEvent(new CustomEvent('runlockchange', { detail: { runLock } })); }
+  };
+
+  // show hint initially
+  if (hint) hint.classList.remove('hidden');
+
+  return api;
+}
