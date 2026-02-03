@@ -35,6 +35,13 @@ export function initPlayer(camera, domElement) {
   const crouchHeight = 1.0; // camera Y when crouched
   const crouchSpeed = 6.0; // meters/sec interpolation speed
 
+  // Ground / slope / step settings
+  const raycaster = new THREE.Raycaster();
+  const maxSlopeAngleDeg = 45; // degrees
+  const maxSlopeAngle = maxSlopeAngleDeg * Math.PI / 180.0; // radians
+  const stepHeight = 0.35; // meters - max small step the player can climb
+  const playerRadius = 0.35; // radius used for horizontal collision
+
   // Stamina / sprint system
   let runLock = false; // toggled run (auto-sprint)
   const maxStamina = 5.0; // seconds of full sprint
@@ -288,12 +295,29 @@ export function initPlayer(camera, domElement) {
         if (p.lengthSq() > 0) push.add(p);
       });
 
+      // If there's a push (we're colliding), try a step-up before forcing push-out
       if (push.lengthSq() > 0) {
-        controls.getObject().position.add(push);
-        // Project velocity away from push direction to avoid sticking
-        const pushDir = push.clone().normalize();
-        const velAlong = pushDir.multiplyScalar(velocity.dot(pushDir));
-        velocity.sub(velAlong);
+        // attempt step up: raise player by stepHeight and test collisions again
+        const posStep = controls.getObject().position.clone();
+        posStep.y += stepHeight;
+        const posForCollisionStep = posStep.clone();
+        posForCollisionStep.y -= (standHeight * 0.5);
+        let pushAfterStep = new THREE.Vector3(0, 0, 0);
+        window.sceneColliders.forEach((m) => {
+          const p = resolveAABBCollision(posForCollisionStep, playerRadius, m, standHeight);
+          if (p.lengthSq() > 0) pushAfterStep.add(p);
+        });
+        if (pushAfterStep.lengthSq() === 0) {
+          // stepping up succeeds, apply it
+          controls.getObject().position.y += stepHeight;
+          // clear push and keep moving
+        } else {
+          controls.getObject().position.add(push);
+          // Project velocity away from push direction to avoid sticking
+          const pushDir = push.clone().normalize();
+          const velAlong = pushDir.multiplyScalar(velocity.dot(pushDir));
+          velocity.sub(velAlong);
+        }
       }
     }
 
@@ -319,17 +343,39 @@ export function initPlayer(camera, domElement) {
       verticalVelocity = 0;
       onGround = true;
     } else {
-      // Apply vertical physics and ground collision against flat ground at y=0
-      // Determine the effective ground target (crouch or stand)
-      const groundY = Math.min(targetHeight, standHeight); // if target lower (crouching), allow lower ground
-      if (newY <= groundY) {
-        // Snap to the current targetHeight (crouch or stand)
-        controls.getObject().position.y = targetHeight;
-        verticalVelocity = 0;
-        onGround = true;
+      // Raycast down to detect ground and slopes
+      const pos = controls.getObject().position.clone();
+      raycaster.set(new THREE.Vector3(pos.x, pos.y + 0.1, pos.z), new THREE.Vector3(0, -1, 0));
+      const intersects = (window.sceneColliders || []).length ? raycaster.intersectObjects(window.sceneColliders, true) : [];
+      if (intersects && intersects.length) {
+        const hit = intersects[0];
+        // compute world normal
+        const normal = hit.face && hit.face.normal ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize() : new THREE.Vector3(0, 1, 0);
+        const angle = Math.acos(Math.max(-1, Math.min(1, normal.dot(new THREE.Vector3(0, 1, 0)))));
+        if (angle <= maxSlopeAngle) {
+          // on gentle slope: snap to ground
+          const groundY = hit.point.y + targetHeight;
+          controls.getObject().position.y = groundY;
+          verticalVelocity = 0;
+          onGround = true;
+        } else {
+          // steep slope: treat as sliding
+          onGround = false;
+          // TODO: add sliding behavior if desired (small slide force)
+          controls.getObject().position.y = newY;
+        }
       } else {
-        controls.getObject().position.y = newY;
-        onGround = false;
+        // No ground intersection; apply vertical physics and ground collision against flat ground at y=0
+        const groundY = Math.min(targetHeight, standHeight); // if target lower (crouching), allow lower ground
+        if (newY <= groundY) {
+          // Snap to the current targetHeight (crouch or stand)
+          controls.getObject().position.y = targetHeight;
+          verticalVelocity = 0;
+          onGround = true;
+        } else {
+          controls.getObject().position.y = newY;
+          onGround = false;
+        }
       }
     }
   }

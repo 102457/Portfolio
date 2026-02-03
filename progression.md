@@ -227,6 +227,8 @@ This file is a single-source checklist of atomic features and tasks for the 3D m
 - [ ] Investigate & fix currently failing tests — In progress 2026-02-03: Attempted to run Playwright locally, but the environment lacks required system libraries for Chromium; CI will run tests in GitHub Actions (where `npx playwright install --with-deps` runs). Follow-up may be needed if tests fail in CI.
 - [x] Add customizable keybindings UI — Completed 2026-02-03: Added `src/keybindings.js`, settings modal in `src/ui.js`, styles in `src/styles.css`, and wired `src/player.js` to use configurable bindings.
 - [x] Improve collision system (AABB vertical handling) — Completed 2026-02-03: `resolveAABBCollision` now uses the player's vertical span and reduces false negatives for tall/small obstacles.
+- [x] Add snap-to-ground correction and slope handling — Completed 2026-02-03: Implemented raycast-based ground detection and slope angle check in `src/player.js` (snaps to gentle slopes; marks steep slopes as sliding candidates).
+- [x] Add step-climbing (small steps) — Completed 2026-02-03: Attempt step-up before push-out in collisions; added `tests/step.spec.js` to verify small step climb behavior.
 
 ---
 
