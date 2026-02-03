@@ -126,10 +126,6 @@ demoBtn.addEventListener('click', () => {
   // Basic preview — hide overlay but do not request pointer lock so mobile users can preview
   hideOverlay();
 });
-demoBtn.addEventListener('click', () => {
-  // Basic preview — hide overlay but do not request pointer lock so mobile users can preview
-  hideOverlay();
-});
 
 // Allow Enter/Space to trigger buttons when focused
 overlay.addEventListener('keydown', (e) => {
@@ -142,12 +138,6 @@ overlay.addEventListener('keydown', (e) => {
 // Close overlay on background click
 overlay.addEventListener('click', (e) => {
   if (e.target === overlay) hideOverlay();
-});
-
-// Settings button placeholder
-const settingsBtn = document.getElementById('settingsBtn');
-settingsBtn && settingsBtn.addEventListener('click', () => {
-  alert('Settings dialog (placeholder)');
 });
 
 // Allow re-entering pointer lock by clicking the controls hint or the app area

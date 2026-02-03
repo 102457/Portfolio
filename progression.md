@@ -222,8 +222,11 @@ This file is a single-source checklist of atomic features and tasks for the 3D m
 - [x] Add mobile touch controls (virtual joystick + tap). — Completed 2026-02-03: Added `src/touchControls.js` and integrated joystick & action buttons with player inputs; HUD placeholder added.
 - [x] Add keyboard-only navigation fallbacks (no pointer lock). — Completed 2026-02-03: `allowKeyboardUnpacked` enables keyboard rotation/movement when pointer lock is not active for accessibility.
 - [x] Add Playwright smoke tests for core interactions (movement, crouch). — Completed 2026-02-03: Added `tests/camera.spec.js` and `tests/crouch.spec.js` to verify movement and crouch stability.
-- [ ] Fix Playwright webServer URL mismatch (dev server runs :5173; config uses :5174) — Open: adjust `playwright.config.js` or dev server settings so tests run reliably.
-- [ ] Add Playwright to CI workflow (run E2E in GitHub Actions).
+- [x] Fix Playwright webServer URL mismatch (dev server runs :5173; config uses :5174) — Completed 2026-02-03: Updated `playwright.config.js` to use `http://localhost:5173` so dev server and tests align.
+- [x] Add Playwright to CI workflow (run E2E in GitHub Actions). — Completed 2026-02-03: Added an `e2e` job that installs Playwright browsers and runs `npx playwright test`.
+- [ ] Investigate & fix currently failing tests — In progress 2026-02-03: Attempted to run Playwright locally, but the environment lacks required system libraries for Chromium; CI will run tests in GitHub Actions (where `npx playwright install --with-deps` runs). Follow-up may be needed if tests fail in CI.
+- [x] Add customizable keybindings UI — Completed 2026-02-03: Added `src/keybindings.js`, settings modal in `src/ui.js`, styles in `src/styles.css`, and wired `src/player.js` to use configurable bindings.
+- [x] Improve collision system (AABB vertical handling) — Completed 2026-02-03: `resolveAABBCollision` now uses the player's vertical span and reduces false negatives for tall/small obstacles.
 
 ---
 
