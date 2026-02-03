@@ -42,6 +42,10 @@ export function initPlayer(camera, domElement) {
   const stepHeight = 0.35; // meters - max small step the player can climb
   const playerRadius = 0.35; // radius used for horizontal collision
 
+  // Platform attachment (moving platforms and rotating platforms stability)
+  let attachedPlatform = null;
+  const lastPlatformPos = new THREE.Vector3();
+
   // Stamina / sprint system
   let runLock = false; // toggled run (auto-sprint)
   const maxStamina = 5.0; // seconds of full sprint
@@ -80,6 +84,8 @@ export function initPlayer(camera, domElement) {
         if (onGround) {
           verticalVelocity = jumpSpeed;
           onGround = false;
+          // leaving any attached platform when jumping
+          attachedPlatform = null;
         }
         break;
       case 'crouchHold':
@@ -276,12 +282,45 @@ export function initPlayer(camera, domElement) {
               verticalVelocity = 0;
               onGround = true;
               landedOnCollider = true;
+              landingPlatform = m;
             }
           }
         } catch (e) {
           // ignore
         }
       });
+
+      // Attach to platform if we landed on one, so rotation/expanded AABB won't push us off
+      if (landedOnCollider) {
+        attachedPlatform = landingPlatform;
+        if (attachedPlatform && attachedPlatform.getWorldPosition) {
+          attachedPlatform.getWorldPosition(lastPlatformPos);
+        }
+      } else {
+        if (!onGround) attachedPlatform = null;
+      }
+
+      // If attached to a translating platform, move player along with it to avoid slipping
+      if (attachedPlatform && attachedPlatform.getWorldPosition) {
+        const cur = new THREE.Vector3();
+        attachedPlatform.getWorldPosition(cur);
+        const deltaPlatform = cur.clone().sub(lastPlatformPos);
+        if (deltaPlatform.lengthSq() > 0) {
+          controls.getObject().position.add(deltaPlatform);
+          // update last known
+          lastPlatformPos.copy(cur);
+        }
+        // If platform no longer supports our feet (we walked off), detach
+        const boxAP = getMeshAABB(attachedPlatform);
+        if (boxAP) {
+          const feetY = controls.getObject().position.y - standHeight;
+          const withinX = controls.getObject().position.x >= boxAP.min.x - playerRadius && controls.getObject().position.x <= boxAP.max.x + playerRadius;
+          const withinZ = controls.getObject().position.z >= boxAP.min.z - playerRadius && controls.getObject().position.z <= boxAP.max.z + playerRadius;
+          if (!withinX || !withinZ || feetY > boxAP.max.y + 0.05) {
+            attachedPlatform = null;
+          }
+        }
+      }
 
       // Recompute position for collision checks after any snapping
       const posAfterSnap = controls.getObject().position.clone();
@@ -290,6 +329,8 @@ export function initPlayer(camera, domElement) {
 
       // Second pass: horizontal push-outs using updated position
       window.sceneColliders.forEach((m) => {
+        // skip collisions with the platform we're attached to to avoid push outs caused by rotation/expanded AABB
+        if (attachedPlatform && m === attachedPlatform) return;
         const playerHeightForCollision = standHeight; // use standing height for broad phase
         const p = resolveAABBCollision(posForCollisionAfter, playerRadius, m, playerHeightForCollision);
         if (p.lengthSq() > 0) push.add(p);
@@ -304,6 +345,8 @@ export function initPlayer(camera, domElement) {
         posForCollisionStep.y -= (standHeight * 0.5);
         let pushAfterStep = new THREE.Vector3(0, 0, 0);
         window.sceneColliders.forEach((m) => {
+          // skip platform we're attached to when testing step
+          if (attachedPlatform && m === attachedPlatform) return;
           const p = resolveAABBCollision(posForCollisionStep, playerRadius, m, standHeight);
           if (p.lengthSq() > 0) pushAfterStep.add(p);
         });

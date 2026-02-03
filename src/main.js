@@ -39,7 +39,7 @@ ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 
-// Demo exhibit
+// Demo exhibit (rotating cube)
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 const boxMat = new THREE.MeshStandardMaterial({ color: 0x156289, metalness: 0.3, roughness: 0.6 });
 const box = new THREE.Mesh(boxGeo, boxMat);
@@ -50,6 +50,46 @@ scene.add(box);
 // Register scene colliders for simple collision detection
 window.sceneColliders = window.sceneColliders || [];
 window.sceneColliders.push(box);
+
+// Parkour section: several platforms including a moving platform
+window.parkourPlatforms = window.parkourPlatforms || [];
+function createParkour() {
+  const platformGeo = new THREE.BoxGeometry(1.2, 0.25, 1.2);
+  const staticMat = new THREE.MeshStandardMaterial({ color: 0xffb74d });
+  const movingMat = new THREE.MeshStandardMaterial({ color: 0x90caf9 });
+
+  const baseZ = -4;
+  // Start platform
+  const p0 = new THREE.Mesh(platformGeo, staticMat);
+  p0.position.set(0, 0.125, baseZ);
+  p0.receiveShadow = true; p0.castShadow = true;
+  scene.add(p0); window.sceneColliders.push(p0);
+
+  // static stepping platforms
+  for (let i = 1; i <= 3; i++) {
+    const p = new THREE.Mesh(platformGeo, staticMat);
+    p.position.set((i % 2 === 0 ? -1 : 1) * 1.5, 0.125 + i * 0.05, baseZ - i * 1.6);
+    p.receiveShadow = true; p.castShadow = true;
+    scene.add(p); window.sceneColliders.push(p);
+  }
+
+  // moving platform (oscillates along X)
+  const mp = new THREE.Mesh(platformGeo, movingMat);
+  mp.position.set(0, 0.4, baseZ - 4.8);
+  mp.receiveShadow = true; mp.castShadow = true;
+  mp.userData.move = { type: 'oscillate', axis: 'x', amplitude: 1.2, speed: 1.0, base: mp.position.clone() };
+  scene.add(mp); window.sceneColliders.push(mp); window.parkourPlatforms.push(mp);
+
+  // Final landing platform
+  const pEnd = new THREE.Mesh(platformGeo, staticMat);
+  pEnd.position.set(0, 0.125, baseZ - 6.6);
+  pEnd.receiveShadow = true; pEnd.castShadow = true;
+  scene.add(pEnd); window.sceneColliders.push(pEnd);
+
+  // move the camera/player starting point near p0
+  camera.position.set(0, 1.6, baseZ + 2.0);
+}
+createParkour();
 
 // Resize handler
 window.addEventListener('resize', onWindowResize);
@@ -125,6 +165,22 @@ function animate() {
   }
 
   box.rotation.y += delta * 0.5;
+
+  // Update moving parkour platforms
+  if (window.parkourPlatforms && window.parkourPlatforms.length) {
+    window.parkourPlatforms.forEach(p => {
+      const mv = p.userData.move;
+      if (!mv) return;
+      if (mv.type === 'oscillate') {
+        const t = clock.getElapsedTime() * mv.speed;
+        const offset = Math.sin(t) * mv.amplitude;
+        p.position.copy(mv.base);
+        if (mv.axis === 'x') p.position.x += offset;
+        else if (mv.axis === 'y') p.position.y += offset;
+        else if (mv.axis === 'z') p.position.z += offset;
+      }
+    });
+  }
 
   // camera transition lerp (only when pointer lock is NOT active)
   const playerLocked = (window.player && window.player.isLocked && window.player.isLocked());
