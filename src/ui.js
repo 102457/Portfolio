@@ -1,6 +1,9 @@
+import { getMapping, getKeyFor, setKeyFor, resetToDefaults } from './keybindings.js';
+
 const overlay = document.getElementById('overlay');
 const enterBtn = document.getElementById('enterBtn');
 const demoBtn = document.getElementById('demoBtn');
+const settingsBtn = document.getElementById('settingsBtn');
 
 function hideOverlay() {
   overlay.classList.add('hidden');
@@ -60,7 +63,69 @@ enterBtn.addEventListener('click', () => {
   }
 });
 
+// SETTINGS / Keybindings modal
+function buildSettingsModal() {
+  let modal = document.getElementById('settingsModal');
+  if (modal) return modal;
 
+  modal = document.createElement('div');
+  modal.id = 'settingsModal';
+  modal.className = 'overlay settings-modal hidden';
+  modal.setAttribute('role','dialog');
+  modal.innerHTML = `
+    <div class="overlay-inner">
+      <h2>Settings</h2>
+      <div id="keybindingsList" class="keybindings-list"></div>
+      <div style="display:flex;gap:12px;margin-top:12px;justify-content:flex-end;">
+        <button id="resetBindings" class="btn-secondary">Reset</button>
+        <button id="closeSettings" class="btn-primary">Close</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+
+  const list = modal.querySelector('#keybindingsList');
+  function render() {
+    const map = getMapping();
+    list.innerHTML = Object.keys(map).map(k => `
+      <div class="kb-row" data-action="${k}"><div class="kb-action">${k}</div><button class="kb-key">${map[k]}</button></div>
+    `).join('');
+
+    // attach listeners for rebinding
+    list.querySelectorAll('.kb-row').forEach(row => {
+      const action = row.dataset.action;
+      const btn = row.querySelector('.kb-key');
+      btn.addEventListener('click', () => {
+        btn.textContent = 'Press a key...';
+        function onKey(e) {
+          e.preventDefault();
+          setKeyFor(action, e.code);
+          render();
+          window.removeEventListener('keydown', onKey, true);
+        }
+        window.addEventListener('keydown', onKey, true);
+      });
+    });
+  }
+  render();
+
+  modal.querySelector('#resetBindings').addEventListener('click', () => { resetToDefaults(); render(); });
+  modal.querySelector('#closeSettings').addEventListener('click', () => { modal.classList.add('hidden'); });
+
+  return modal;
+}
+
+settingsBtn && settingsBtn.addEventListener('click', () => {
+  const modal = buildSettingsModal();
+  modal.classList.remove('hidden');
+  modal.setAttribute('aria-hidden','false');
+});
+
+
+demoBtn.addEventListener('click', () => {
+  // Basic preview — hide overlay but do not request pointer lock so mobile users can preview
+  hideOverlay();
+});
 demoBtn.addEventListener('click', () => {
   // Basic preview — hide overlay but do not request pointer lock so mobile users can preview
   hideOverlay();

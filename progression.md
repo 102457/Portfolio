@@ -24,13 +24,10 @@ This file is a single-source checklist of atomic features and tasks for the 3D m
 - [x] Add running/sprint toggle and stamina parameter. — Completed 2026-01-29: Sprint toggle (R) and Shift-to-sprint implemented; stamina drains while sprinting and regenerates otherwise; HUD shows stamina and run toggle in `src/hud.js` and `index.html`.
 - [x] Add jumping with gravity/predictable arc. — Completed 2026-01-29: Added vertical physics in `src/player.js` including gravity, jump impulse (Space), and simple ground collision at `y=0` with camera height `1.6`.
 - [x] Implement crouch/stand toggle (lower camera). — Completed 2026-01-29: Added hold-to-crouch (Ctrl) and toggle (C), smooth height interpolation, and HUD crouch indicator (`#crouchIndicator`).
-- [x] Add gamepad support for movement and actions. — Completed 2026-01-29: Added basic Gamepad API polling in `src/player.js` with axes mapped to movement, buttons mapped to jump/sprint/runLock; HUD `#gamepadIndicator` shows connection state.
-- [x] Add mobile touch controls (virtual joystick + tap). — Completed 2026-01-29: Added `src/touchControls.js` virtual joystick and action buttons, integrated into `src/player.js` movement/jump/sprint inputs, and added HUD indicator placeholder.
-- [x] Add keyboard-only navigation fallbacks (no pointer lock). — Completed 2026-01-29: Keyboard rotation (Q/E) and movement allowed when pointer lock is not active; `player.update` respects `allowKeyboardUnpacked` for accessibility.
+- [x] Add gamepad support for movement and actions. — Completed 2026-02-03: Basic Gamepad API polling integrated in `src/player.js` (axes mapped to movement, buttons mapped to jump/sprint/runLock), and `#gamepadIndicator` reflects connection state.
+- [x] Add mobile touch controls (virtual joystick + tap). — Completed 2026-02-03: Added `src/touchControls.js`, integrated with player inputs, and added HUD placeholder; works on touch-capable devices.
+- [x] Add keyboard-only navigation fallbacks (no pointer lock). — Completed 2026-02-03: `allowKeyboardUnpacked` enables keyboard rotation/movement even when pointer lock is not active for accessibility.
 - [x] Fix crouch bounce bug — Completed 2026-01-29: Prevented snapping back to standing height when crouched by snapping to `targetHeight` (crouch or stand) in `src/player.js` ground-collision logic; added `tests/crouch.spec.js` to reproduce the behavior.
-- [ ] Add gamepad support for movement and actions.
-- [ ] Add mobile touch controls (virtual joystick + tap).
-- [ ] Add keyboard-only navigation fallbacks (no pointer lock).
 - [ ] Add customizable keybindings UI.
 
 ### Movement & Physics
@@ -221,6 +218,12 @@ This file is a single-source checklist of atomic features and tasks for the 3D m
 - [x] Fix pointer lock re-entry after pressing Esc — Completed 2026-01-29: `src/ui.js` now requests pointer lock on the Enter click (user gesture), and `#controlsHint` and the `#app` area are clickable/keyboard-accessible to re-enter pointer lock after Esc.
 - [x] Fix page layout to prevent scrolling — Completed 2026-01-29: Updated `src/styles.css` to use a flex column layout, make `#app` fill remaining viewport space, and set `body { overflow: hidden }` so the experience fits the viewport without page scroll.
 - [x] Add jumping with gravity/predictable arc. — Completed 2026-01-29: Added vertical physics in `src/player.js` including gravity, jump impulse (Space), and simple ground collision at `y=0` with camera height `1.6`. (Simple flat-ground model; later replace with collider/navmesh for accurate geometry.)
+- [x] Add gamepad support for movement and actions. — Completed 2026-02-03: Basic Gamepad API polling implemented in `src/player.js` and HUD `#gamepadIndicator` reflects connection state.
+- [x] Add mobile touch controls (virtual joystick + tap). — Completed 2026-02-03: Added `src/touchControls.js` and integrated joystick & action buttons with player inputs; HUD placeholder added.
+- [x] Add keyboard-only navigation fallbacks (no pointer lock). — Completed 2026-02-03: `allowKeyboardUnpacked` enables keyboard rotation/movement when pointer lock is not active for accessibility.
+- [x] Add Playwright smoke tests for core interactions (movement, crouch). — Completed 2026-02-03: Added `tests/camera.spec.js` and `tests/crouch.spec.js` to verify movement and crouch stability.
+- [ ] Fix Playwright webServer URL mismatch (dev server runs :5173; config uses :5174) — Open: adjust `playwright.config.js` or dev server settings so tests run reliably.
+- [ ] Add Playwright to CI workflow (run E2E in GitHub Actions).
 
 ---
 

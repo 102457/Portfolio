@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/examples/jsm/controls/PointerLockControls.js';
 import { resolveAABBCollision, getMeshAABB } from './collider.js';
+import { getActionForCode } from './keybindings.js';
 
 export function initPlayer(camera, domElement) {
   const controls = new PointerLockControls(camera, domElement || document.body);
@@ -59,48 +60,69 @@ export function initPlayer(camera, domElement) {
   });
 
   function onKeyDown(e) {
-    switch (e.code) {
-      case 'KeyW': case 'ArrowUp': move.forward = true; break;
-      case 'KeyS': case 'ArrowDown': move.backward = true; break;
-      case 'KeyA': case 'ArrowLeft': move.left = true; break;
-      case 'KeyD': case 'ArrowRight': move.right = true; break;
-      case 'KeyQ': move.rotateLeft = true; break;
-      case 'KeyE': move.rotateRight = true; break;
-      case 'ShiftLeft': case 'ShiftRight': move.sprint = true; break;
-      case 'Space': // jump
+    const action = getActionForCode(e.code);
+    switch (action) {
+      case 'forward': move.forward = true; break;
+      case 'backward': move.backward = true; break;
+      case 'left': move.left = true; break;
+      case 'right': move.right = true; break;
+      case 'rotateLeft': move.rotateLeft = true; break;
+      case 'rotateRight': move.rotateRight = true; break;
+      case 'sprintHold': move.sprint = true; break;
+      case 'jump':
         if (onGround) {
           verticalVelocity = jumpSpeed;
           onGround = false;
         }
         break;
-      case 'ControlLeft': case 'ControlRight': // hold-to-crouch
+      case 'crouchHold':
         targetHeight = crouchHeight;
         window.dispatchEvent(new CustomEvent('crouchchange', { detail: { crouched: true } }));
         break;
-      case 'KeyC': // toggle crouch
+      case 'crouchToggle':
         targetHeight = (targetHeight === crouchHeight) ? standHeight : crouchHeight;
         window.dispatchEvent(new CustomEvent('crouchchange', { detail: { crouched: targetHeight === crouchHeight } }));
         break;
-      case 'KeyR': // toggle run lock
+      case 'runToggle':
         runLock = !runLock;
-        // allow UI to react if present
         window.dispatchEvent(new CustomEvent('runlockchange', { detail: { runLock } }));
         break;
+      default:
+        // fallback to existing Arrow keys handling for accessibility
+        switch (e.code) {
+          case 'ArrowUp': move.forward = true; break;
+          case 'ArrowDown': move.backward = true; break;
+          case 'ArrowLeft': move.left = true; break;
+          case 'ArrowRight': move.right = true; break;
+          case 'ShiftLeft': case 'ShiftRight': move.sprint = true; break;
+          case 'ControlLeft': case 'ControlRight': targetHeight = crouchHeight; window.dispatchEvent(new CustomEvent('crouchchange', { detail: { crouched: true } })); break;
+        }
     }
   }
   function onKeyUp(e) {
-    switch (e.code) {
-      case 'KeyW': case 'ArrowUp': move.forward = false; break;
-      case 'KeyS': case 'ArrowDown': move.backward = false; break;
-      case 'KeyA': case 'ArrowLeft': move.left = false; break;
-      case 'KeyD': case 'ArrowRight': move.right = false; break;
-      case 'KeyQ': move.rotateLeft = false; break;
-      case 'KeyE': move.rotateRight = false; break;
-      case 'ShiftLeft': case 'ShiftRight': move.sprint = false; break;
-      case 'ControlLeft': case 'ControlRight': // release hold-to-crouch
+    const action = getActionForCode(e.code);
+    switch (action) {
+      case 'forward': move.forward = false; break;
+      case 'backward': move.backward = false; break;
+      case 'left': move.left = false; break;
+      case 'right': move.right = false; break;
+      case 'rotateLeft': move.rotateLeft = false; break;
+      case 'rotateRight': move.rotateRight = false; break;
+      case 'sprintHold': move.sprint = false; break;
+      case 'crouchHold':
         targetHeight = standHeight;
         window.dispatchEvent(new CustomEvent('crouchchange', { detail: { crouched: false } }));
         break;
+      default:
+        // arrow key fallbacks
+        switch (e.code) {
+          case 'ArrowUp': move.forward = false; break;
+          case 'ArrowDown': move.backward = false; break;
+          case 'ArrowLeft': move.left = false; break;
+          case 'ArrowRight': move.right = false; break;
+          case 'ShiftLeft': case 'ShiftRight': move.sprint = false; break;
+          case 'ControlLeft': case 'ControlRight': targetHeight = standHeight; window.dispatchEvent(new CustomEvent('crouchchange', { detail: { crouched: false } })); break;
+        }
     }
   }
 
@@ -261,7 +283,8 @@ export function initPlayer(camera, domElement) {
 
       // Second pass: horizontal push-outs using updated position
       window.sceneColliders.forEach((m) => {
-        const p = resolveAABBCollision(posForCollisionAfter, playerRadius, m);
+        const playerHeightForCollision = standHeight; // use standing height for broad phase
+        const p = resolveAABBCollision(posForCollisionAfter, playerRadius, m, playerHeightForCollision);
         if (p.lengthSq() > 0) push.add(p);
       });
 

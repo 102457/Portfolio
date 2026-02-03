@@ -81,3 +81,9 @@ body.pointer-locked { cursor: none; }
   .touch-controls { display: none !important; }
 }
 
+/* Settings modal styles */
+.settings-modal .overlay-inner { width: min(520px, 94%); }
+.keybindings-list { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+.kb-row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.kb-action { text-transform: capitalize; color:#222; }
+.kb-key { padding: 6px 10px; border-radius:8px; border:1px solid #dfe8ff; background:#fff; cursor:pointer; }
