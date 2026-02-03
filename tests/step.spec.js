@@ -28,11 +28,15 @@ test('step climb: player can step up small obstacles while moving forward', asyn
   await page.waitForTimeout(600);
   await page.keyboard.up('w');
 
-  const after = await page.evaluate(() => ({ x: window.appCamera.position.x, y: window.appCamera.position.y, z: window.appCamera.position.z }));
+  const after = await page.evaluate(() => ({ x: window.appCamera.position.x, y: window.appCamera.position.y, z: window.appCamera.position.z, stepTop: window.__TEST_STEP ? (window.__TEST_STEP.position.y + (window.__TEST_STEP.geometry.parameters.height/2)) : null }));
 
-  // Expect camera to have moved forward and stepped up (Y should increase slightly if step climbed)
+  // Expect camera to have moved forward and stepped up (Y should be near step top if climbed)
   const movedForward = after.z < start.z - 0.2 || Math.abs(after.x - start.x) > 0.01;
   expect(movedForward).toBeTruthy();
 
-  expect(after.y).toBeGreaterThanOrEqual(start.y - 0.01);
+  if (after.stepTop !== null) {
+    expect(after.y).toBeGreaterThanOrEqual(after.stepTop - 0.1);
+  } else {
+    expect(after.y).toBeGreaterThanOrEqual(start.y - 0.01);
+  }
 });

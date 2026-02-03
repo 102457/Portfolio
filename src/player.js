@@ -357,33 +357,91 @@ export function initPlayer(camera, domElement) {
         if (p.lengthSq() > 0) push.add(p);
       });
 
-      // If there's a push (we're colliding), try a step-up before forcing push-out
+      // If there's a push (we're colliding), try an improved step-up: detect per-collider if the top is reachable and snap onto it
       if (push.lengthSq() > 0) {
-        // attempt step up: raise player by stepHeight and test collisions again
-        const posStep = controls.getObject().position.clone();
-        posStep.y += stepHeight;
-        const posForCollisionStep = posStep.clone();
-        posForCollisionStep.y -= (standHeight * 0.5);
-        let pushAfterStep = new THREE.Vector3(0, 0, 0);
-        window.sceneColliders.forEach((m) => {
-          // skip platform we're attached to when testing step
-          if (attachedPlatform && m === attachedPlatform) return;
-          const p = resolveAABBCollision(posForCollisionStep, playerRadius, m, standHeight);
-          if (p.lengthSq() > 0) pushAfterStep.add(p);
-        });
-        if (pushAfterStep.lengthSq() === 0) {
-          // stepping up succeeds, apply it
-          controls.getObject().position.y += stepHeight;
-          // clear push and keep moving
-        } else {
-          // clamp push to avoid huge corrections
-          const maxPush = 0.8;
-          if (push.length() > maxPush) push.setLength(maxPush);
-          controls.getObject().position.add(push);
-          // Project velocity away from push direction to avoid sticking
-          const pushDir = push.clone().normalize();
-          const velAlong = pushDir.multiplyScalar(velocity.dot(pushDir));
-          velocity.sub(velAlong);
+        let stepped = false;
+        const feetY = controls.getObject().position.y - standHeight;
+
+        for (let i = 0; i < window.sceneColliders.length; i++) {
+          const m = window.sceneColliders[i];
+          if (attachedPlatform && m === attachedPlatform) continue;
+          try {
+            const box = getMeshAABB(m);
+            if (!box) continue;
+
+            const topDiff = box.max.y - feetY;
+            // Only consider stepping if the obstacle top is within reach
+            if (topDiff > 0 && topDiff <= stepHeight) {
+              // how close horizontally are we to the box footprint
+              const closestX = Math.max(box.min.x, Math.min(controls.getObject().position.x, box.max.x));
+              const closestZ = Math.max(box.min.z, Math.min(controls.getObject().position.z, box.max.z));
+              const dx = controls.getObject().position.x - closestX;
+              const dz = controls.getObject().position.z - closestZ;
+              const distSq = dx * dx + dz * dz;
+              const maxApproach = (playerRadius + 0.45);
+              if (distSq <= maxApproach * maxApproach) {
+                // propose a position on top of the box
+                const proposed = controls.getObject().position.clone();
+                proposed.y = box.max.y + targetHeight;
+                // push x,z slightly into the box interior, but keep within safe margin
+                proposed.x = Math.max(box.min.x + playerRadius * 0.9, Math.min(proposed.x, box.max.x - playerRadius * 0.9));
+                proposed.z = Math.max(box.min.z + playerRadius * 0.9, Math.min(proposed.z, box.max.z - playerRadius * 0.9));
+
+                // check collisions at proposed position against other colliders
+                let collides = false;
+                for (let j = 0; j < window.sceneColliders.length; j++) {
+                  const other = window.sceneColliders[j];
+                  if (other === m) continue; // ignore the platform we're stepping onto
+                  const ptest = resolveAABBCollision(new THREE.Vector3(proposed.x, proposed.y, proposed.z), playerRadius, other, standHeight);
+                  if (ptest.lengthSq() > 1e-6) { collides = true; break; }
+                }
+
+                if (!collides) {
+                  // success: snap on top and attach if attachable
+                  controls.getObject().position.copy(proposed);
+                  verticalVelocity = 0;
+                  onGround = true;
+                  stepped = true;
+                  if (m.userData && m.userData.attachable) {
+                    attachedPlatform = m;
+                    if (attachedPlatform.getWorldPosition) attachedPlatform.getWorldPosition(lastPlatformPos);
+                  }
+                  break;
+                }
+              }
+            }
+          } catch (e) {
+            // ignore collider errors
+          }
+        }
+
+        if (!stepped) {
+          // fallback to previous behavior: try raising player by stepHeight and test general collisions
+          const posStep = controls.getObject().position.clone();
+          posStep.y += stepHeight;
+          const posForCollisionStep = posStep.clone();
+          posForCollisionStep.y -= (standHeight * 0.5);
+          let pushAfterStep = new THREE.Vector3(0, 0, 0);
+          window.sceneColliders.forEach((m) => {
+            // skip platform we're attached to when testing step
+            if (attachedPlatform && m === attachedPlatform) return;
+            const p = resolveAABBCollision(posForCollisionStep, playerRadius, m, standHeight);
+            if (p.lengthSq() > 0) pushAfterStep.add(p);
+          });
+          if (pushAfterStep.lengthSq() === 0) {
+            // stepping up succeeds, apply it
+            controls.getObject().position.y += stepHeight;
+            // clear push and keep moving
+          } else {
+            // clamp push to avoid huge corrections
+            const maxPush = 0.8;
+            if (push.length() > maxPush) push.setLength(maxPush);
+            controls.getObject().position.add(push);
+            // Project velocity away from push direction to avoid sticking
+            const pushDir = push.clone().normalize();
+            const velAlong = pushDir.multiplyScalar(velocity.dot(pushDir));
+            velocity.sub(velAlong);
+          }
         }
       }
     }
