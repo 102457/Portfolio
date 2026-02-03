@@ -270,25 +270,29 @@ export function initPlayer(camera, domElement) {
 
       let landedOnCollider = false;
       // First pass: check for landing/snapping to top surfaces
-      window.sceneColliders.forEach((m) => {
-        try {
-          const box = getMeshAABB(m);
-          if (!box) return;
-          const feetY = pos.y - standHeight; // player's foot world Y (relative to standing height)
-          if (verticalVelocity <= 0 && feetY <= box.max.y + 0.05 && feetY >= box.min.y - 1.0) {
-            if (pos.x >= box.min.x - playerRadius && pos.x <= box.max.x + playerRadius && pos.z >= box.min.z - playerRadius && pos.z <= box.max.z + playerRadius) {
-              // snap to collider top using current `targetHeight` so crouch state is honored
-              controls.getObject().position.y = box.max.y + targetHeight;
-              verticalVelocity = 0;
-              onGround = true;
-              landedOnCollider = true;
-              landingPlatform = m;
+      try {
+        window.sceneColliders.forEach((m) => {
+          try {
+            const box = getMeshAABB(m);
+            if (!box) return;
+            const feetY = pos.y - standHeight; // player's foot world Y (relative to standing height)
+            if (verticalVelocity <= 0 && feetY <= box.max.y + 0.05 && feetY >= box.min.y - 1.0) {
+              if (pos.x >= box.min.x - playerRadius && pos.x <= box.max.x + playerRadius && pos.z >= box.min.z - playerRadius && pos.z <= box.max.z + playerRadius) {
+                // snap to collider top using current `targetHeight` so crouch state is honored
+                controls.getObject().position.y = box.max.y + targetHeight;
+                verticalVelocity = 0;
+                onGround = true;
+                landedOnCollider = true;
+                landingPlatform = m;
+              }
             }
+          } catch (e) {
+            console.warn('Error checking collider for landing', e);
           }
-        } catch (e) {
-          // ignore
-        }
-      });
+        });
+      } catch (e) {
+        console.error('Landing pass failed', e);
+      }
 
       // Attach to platform if we landed on one, so rotation/expanded AABB won't push us off
       if (landedOnCollider) {
@@ -302,23 +306,35 @@ export function initPlayer(camera, domElement) {
 
       // If attached to a translating platform, move player along with it to avoid slipping
       if (attachedPlatform && attachedPlatform.getWorldPosition) {
-        const cur = new THREE.Vector3();
-        attachedPlatform.getWorldPosition(cur);
-        const deltaPlatform = cur.clone().sub(lastPlatformPos);
-        if (deltaPlatform.lengthSq() > 0) {
-          controls.getObject().position.add(deltaPlatform);
-          // update last known
-          lastPlatformPos.copy(cur);
+        try {
+          const cur = new THREE.Vector3();
+          attachedPlatform.getWorldPosition(cur);
+          const deltaPlatform = cur.clone().sub(lastPlatformPos);
+          // clamp delta to reasonable max to avoid large jumps that break pointer lock / controls
+          const maxDelta = 0.8; // meters per frame
+          if (deltaPlatform.length() > maxDelta) deltaPlatform.setLength(maxDelta);
+          if (deltaPlatform.lengthSq() > 1e-7) {
+            controls.getObject().position.add(deltaPlatform);
+            // update last known
+            lastPlatformPos.copy(cur);
+          }
+        } catch (e) {
+          console.warn('Error updating attached platform position:', e);
+          attachedPlatform = null;
         }
         // If platform no longer supports our feet (we walked off), detach
-        const boxAP = getMeshAABB(attachedPlatform);
-        if (boxAP) {
-          const feetY = controls.getObject().position.y - standHeight;
-          const withinX = controls.getObject().position.x >= boxAP.min.x - playerRadius && controls.getObject().position.x <= boxAP.max.x + playerRadius;
-          const withinZ = controls.getObject().position.z >= boxAP.min.z - playerRadius && controls.getObject().position.z <= boxAP.max.z + playerRadius;
-          if (!withinX || !withinZ || feetY > boxAP.max.y + 0.05) {
-            attachedPlatform = null;
+        try {
+          const boxAP = getMeshAABB(attachedPlatform);
+          if (boxAP) {
+            const feetY = controls.getObject().position.y - standHeight;
+            const withinX = controls.getObject().position.x >= boxAP.min.x - playerRadius && controls.getObject().position.x <= boxAP.max.x + playerRadius;
+            const withinZ = controls.getObject().position.z >= boxAP.min.z - playerRadius && controls.getObject().position.z <= boxAP.max.z + playerRadius;
+            if (!withinX || !withinZ || feetY > boxAP.max.y + 0.05) {
+              attachedPlatform = null;
+            }
           }
+        } catch (e) {
+          attachedPlatform = null;
         }
       }
 
@@ -355,6 +371,9 @@ export function initPlayer(camera, domElement) {
           controls.getObject().position.y += stepHeight;
           // clear push and keep moving
         } else {
+          // clamp push to avoid huge corrections
+          const maxPush = 0.8;
+          if (push.length() > maxPush) push.setLength(maxPush);
           controls.getObject().position.add(push);
           // Project velocity away from push direction to avoid sticking
           const pushDir = push.clone().normalize();

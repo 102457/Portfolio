@@ -45,6 +45,7 @@ const boxMat = new THREE.MeshStandardMaterial({ color: 0x156289, metalness: 0.3,
 const box = new THREE.Mesh(boxGeo, boxMat);
 box.position.set(0, 0.5, 0);
 box.castShadow = true;
+box.userData.attachable = false; // rotating demo cube should not attach platform behavior
 scene.add(box);
 
 // Register scene colliders for simple collision detection
@@ -70,6 +71,7 @@ function createParkour() {
     const p = new THREE.Mesh(platformGeo, staticMat);
     p.position.set((i % 2 === 0 ? -1 : 1) * 1.5, 0.125 + i * 0.05, baseZ - i * 1.6);
     p.receiveShadow = true; p.castShadow = true;
+    p.userData.attachable = true;
     scene.add(p); window.sceneColliders.push(p);
   }
 
@@ -78,6 +80,7 @@ function createParkour() {
   mp.position.set(0, 0.4, baseZ - 4.8);
   mp.receiveShadow = true; mp.castShadow = true;
   mp.userData.move = { type: 'oscillate', axis: 'x', amplitude: 1.2, speed: 1.0, base: mp.position.clone() };
+  mp.userData.attachable = true;
   scene.add(mp); window.sceneColliders.push(mp); window.parkourPlatforms.push(mp);
 
   // Final landing platform
