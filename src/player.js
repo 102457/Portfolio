@@ -45,6 +45,8 @@ export function initPlayer(camera, domElement) {
   // Platform attachment (moving platforms and rotating platforms stability)
   let attachedPlatform = null;
   const lastPlatformPos = new THREE.Vector3();
+  // temporary landing candidate for this frame
+  let landingPlatform = null;
 
   // Stamina / sprint system
   let runLock = false; // toggled run (auto-sprint)
@@ -269,6 +271,8 @@ export function initPlayer(camera, domElement) {
       posForCollision.y -= (standHeight * 0.5);
 
       let landedOnCollider = false;
+      // reset landing candidate each frame
+      landingPlatform = null;
       // First pass: check for landing/snapping to top surfaces
       try {
         window.sceneColliders.forEach((m) => {
@@ -283,7 +287,8 @@ export function initPlayer(camera, domElement) {
                 verticalVelocity = 0;
                 onGround = true;
                 landedOnCollider = true;
-                landingPlatform = m;
+                // only attach to platforms marked attachable
+                if (m.userData && m.userData.attachable) landingPlatform = m;
               }
             }
           } catch (e) {
