@@ -1,9 +1,16 @@
 export function initHud() {
-  const hud = document.getElementById('hud');
   const staminaBar = document.getElementById('staminaBar');
   const runToggle = document.getElementById('runToggle');
   const crouchIndicator = document.getElementById('crouchIndicator');
   const gamepadIndicator = document.getElementById('gamepadIndicator');
+
+  function setCrouchText(crouched) {
+    if (crouchIndicator) crouchIndicator.textContent = crouched ? 'Crouched' : '';
+  }
+
+  function setGamepadText(connected) {
+    if (gamepadIndicator) gamepadIndicator.textContent = connected ? 'Gamepad: Connected' : '';
+  }
 
   if (runToggle) {
     runToggle.addEventListener('click', () => {
@@ -16,7 +23,7 @@ export function initHud() {
   });
 
   window.addEventListener('crouchchange', (e) => {
-    if (crouchIndicator) crouchIndicator.textContent = e.detail.crouched ? 'Crouched' : '';
+    setCrouchText(!!e.detail.crouched);
   });
 
   return {
@@ -25,8 +32,8 @@ export function initHud() {
       const pct = Math.round((status.stamina / status.maxStamina) * 100);
       staminaBar.style.width = pct + '%';
       staminaBar.setAttribute('aria-valuenow', String(pct));
-      if (crouchIndicator) crouchIndicator.textContent = status.crouched ? 'Crouched' : '';
-      if (gamepadIndicator) gamepadIndicator.textContent = status.gamepadConnected ? 'Gamepad: Connected' : '';
+      setCrouchText(!!status.crouched);
+      setGamepadText(!!status.gamepadConnected);
     }
   };
 }

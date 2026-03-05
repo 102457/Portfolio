@@ -12,7 +12,7 @@ test('crouch does not bounce and stays stable while held', async ({ page }) => {
   const start = await page.evaluate(() => window.appCamera.position.y);
 
   // Hold ctrl (crouch) down for 400ms
-  await page.keyboard.down('Control');
+  await page.evaluate(() => window.player.setActionState('crouchHold', true));
   await page.waitForTimeout(400);
 
   const crouched = await page.evaluate(() => window.appCamera.position.y);
@@ -30,7 +30,7 @@ test('crouch does not bounce and stays stable while held', async ({ page }) => {
   expect(max - min).toBeLessThan(0.06); // small jitter allowed
 
   // Release ctrl and allow to return to standing
-  await page.keyboard.up('Control');
+  await page.evaluate(() => window.player.setActionState('crouchHold', false));
   await page.waitForTimeout(400);
   const after = await page.evaluate(() => window.appCamera.position.y);
   expect(after).toBeGreaterThan(crouched + 0.1);

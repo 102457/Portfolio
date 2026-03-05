@@ -17,6 +17,10 @@ const DEFAULTS = {
 
 let mapping = { ...DEFAULTS };
 
+function emitKeybindingsChange(detail) {
+  window.dispatchEvent(new CustomEvent('keybindingschange', { detail }));
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -32,9 +36,17 @@ load();
 
 export function getMapping() { return Object.assign({}, mapping); }
 export function getKeyFor(action) { return mapping[action] || null; }
-export function setKeyFor(action, code) { mapping[action] = code; save(); window.dispatchEvent(new CustomEvent('keybindingschange', { detail: { action, code } })); }
+export function setKeyFor(action, code) {
+  mapping[action] = code;
+  save();
+  emitKeybindingsChange({ action, code });
+}
 export function getActionForCode(code) { return Object.keys(mapping).find(k => mapping[k] === code) || null; }
-export function resetToDefaults() { mapping = Object.assign({}, DEFAULTS); save(); window.dispatchEvent(new CustomEvent('keybindingschange', { detail: { reset: true } })); }
+export function resetToDefaults() {
+  mapping = Object.assign({}, DEFAULTS);
+  save();
+  emitKeybindingsChange({ reset: true });
+}
 export function humanName(code) { return code; /* keep simple for now */ }
 
 export const defaults = DEFAULTS;

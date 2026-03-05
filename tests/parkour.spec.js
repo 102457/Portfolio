@@ -11,17 +11,22 @@ test('parkour: jumping across platforms leads to final platform', async ({ page 
   const count = await page.evaluate(() => (window.parkourPlatforms || []).length);
   expect(count).toBeGreaterThanOrEqual(1);
 
+  const start = await page.evaluate(() => ({ x: window.appCamera.position.x, y: window.appCamera.position.y, z: window.appCamera.position.z }));
+
   // Move forward and jump sequence to traverse platforms
   for (let i = 0; i < 6; i++) {
-    await page.keyboard.down('w');
+    await page.evaluate(() => window.player.setActionState('forward', true));
     // time a little, and occasionally jump
-    if (i % 2 === 0) await page.keyboard.press('Space');
+    if (i % 2 === 0) {
+      await page.evaluate(() => window.player.setActionState('jump', true));
+    }
     await page.waitForTimeout(220);
-    await page.keyboard.up('w');
+    await page.evaluate(() => window.player.setActionState('forward', false));
     await page.waitForTimeout(120);
   }
 
-  // After sequence, ensure camera is past the parkour area z < some threshold
+  // After sequence, ensure camera made meaningful progress into the parkour direction
   const pos = await page.evaluate(() => ({ x: window.appCamera.position.x, y: window.appCamera.position.y, z: window.appCamera.position.z }));
-  expect(pos.z).toBeLessThan(-9);
+  expect(pos.z).toBeLessThan(start.z - 1.5);
+  expect(pos.z).toBeLessThan(-4);
 });

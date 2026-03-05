@@ -9,6 +9,7 @@ export function initRouter(handler) {
 
   window.addEventListener('hashchange', emitRoute);
   window.addEventListener('load', emitRoute);
+  emitRoute();
 
   return {
     navigate(route) { if (!route.startsWith('/')) route = '/' + route; location.hash = route; }

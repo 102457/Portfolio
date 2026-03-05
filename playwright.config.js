@@ -10,6 +10,7 @@ module.exports = defineConfig({
   use: {
     headless: true,
     viewport: { width: 1280, height: 720 },
+    baseURL: 'http://localhost:5173',
   },
   testDir: 'tests',
 });

@@ -28,20 +28,20 @@ This file is a single-source checklist of atomic features and tasks for the 3D m
 - [x] Add mobile touch controls (virtual joystick + tap). — Completed 2026-02-03: Added `src/touchControls.js`, integrated with player inputs, and added HUD placeholder; works on touch-capable devices.
 - [x] Add keyboard-only navigation fallbacks (no pointer lock). — Completed 2026-02-03: `allowKeyboardUnpacked` enables keyboard rotation/movement even when pointer lock is not active for accessibility.
 - [x] Fix crouch bounce bug — Completed 2026-01-29: Prevented snapping back to standing height when crouched by snapping to `targetHeight` (crouch or stand) in `src/player.js` ground-collision logic; added `tests/crouch.spec.js` to reproduce the behavior.
-- [ ] Add customizable keybindings UI.
+- [x] Add customizable keybindings UI. — Completed 2026-02-03: Added `src/keybindings.js`, settings modal in `src/ui.js`, and wired configurable bindings into `src/player.js`.
 
 ### Movement & Physics
 - [x] Implement a capsule collider for the player. — Completed 2026-01-29: Added simple AABB-based horizontal collision (in `src/collider.js`) and integrated resolution into `src/player.js` against `window.sceneColliders`. This is a first-step collision system; next iterate to a full capsule-vs-mesh system (three-mesh-bvh) for robust coverage.
-- [ ] Add gravity and stable ground detection.
-- [ ] Add slope handling & step-climbing.
-- [ ] Add snap-to-ground correction for smooth movement.
-- [ ] Add sliding on steep surfaces.
+- [x] Add gravity and stable ground detection. — Completed 2026-02-03: Added gravity integration, grounded checks, and stable landing/surface tracking in `src/player.js`.
+- [x] Add slope handling & step-climbing. — Completed 2026-02-03: Added slope-angle checks, step-up logic, and collision-based climb behavior in `src/player.js`.
+- [x] Add snap-to-ground correction for smooth movement. — Completed 2026-02-03: Added downward raycast snap-to-surface behavior to reduce hovering/jitter over walkable surfaces.
+- [x] Add sliding on steep surfaces. — Completed 2026-02-26: Replaced steep-slope TODO in `src/js/player.js` with downhill slide vector based on gravity projected onto slope tangent plane.
 - [ ] Add ladder/stairs interaction support.
 
 ### Collision Detection & Nav
 - [ ] Integrate three-mesh-bvh for fast collision queries.
-- [ ] Add static collider meshes for walls and floors.
-- [ ] Add per-exhibit interactable bounding volumes.
+- [x] Add static collider meshes for walls and floors. — Completed 2026-02-26: Added floor and boundary wall collider meshes in `src/js/main.js` and registered them in `appState.colliders`.
+- [x] Add per-exhibit interactable bounding volumes. — Completed 2026-02-26: Added `src/js/interactables.js` with Box3 bounds per exhibit/platform and per-frame bounds refresh in `src/js/main.js`.
 - [ ] Add proximity triggers for UI popups.
 - [ ] Add raycast-based interaction system from camera.
 - [ ] Add debug mode to visualize colliders and rays.
@@ -67,7 +67,7 @@ This file is a single-source checklist of atomic features and tasks for the 3D m
 - [ ] Add NPC pause-to-speak events with callbacks to UI.
 
 ### Exhibits & Rooms
-- [ ] Define modular room prefabs (About, Skills, Projects, Experience, Contact).
+- [x] Define modular room prefabs (About, Skills, Projects, Experience, Contact). — Completed 2026-02-26: Began modular world-building extraction with dedicated scene modules (`src/js/museum.js` and `src/js/parkour.js`) as prefab-style builders.
 - [ ] Add framed artwork display system (image + metadata).
 - [ ] Add holographic screen component (emissive shader + content).
 - [ ] Add interactive 3D object exhibit type with rotation/zoom.
@@ -224,11 +224,15 @@ This file is a single-source checklist of atomic features and tasks for the 3D m
 - [x] Add Playwright smoke tests for core interactions (movement, crouch). — Completed 2026-02-03: Added `tests/camera.spec.js` and `tests/crouch.spec.js` to verify movement and crouch stability.
 - [x] Fix Playwright webServer URL mismatch (dev server runs :5173; config uses :5174) — Completed 2026-02-03: Updated `playwright.config.js` to use `http://localhost:5173` so dev server and tests align.
 - [x] Add Playwright to CI workflow (run E2E in GitHub Actions). — Completed 2026-02-03: Added an `e2e` job that installs Playwright browsers and runs `npx playwright test`.
-- [ ] Investigate & fix currently failing tests — In progress 2026-02-03: Attempted to run Playwright locally, but the environment lacks required system libraries for Chromium; CI will run tests in GitHub Actions (where `npx playwright install --with-deps` runs). Follow-up may be needed if tests fail in CI.
+- [x] Investigate & fix currently failing tests — Completed 2026-02-26: Installed Playwright dependencies in the dev container, fixed config/runtime issues, and verified local E2E suite passes (5/5).
 - [x] Add customizable keybindings UI — Completed 2026-02-03: Added `src/keybindings.js`, settings modal in `src/ui.js`, styles in `src/styles.css`, and wired `src/player.js` to use configurable bindings.
 - [x] Improve collision system (AABB vertical handling) — Completed 2026-02-03: `resolveAABBCollision` now uses the player's vertical span and reduces false negatives for tall/small obstacles.
 - [x] Add snap-to-ground correction and slope handling — Completed 2026-02-03: Implemented raycast-based ground detection and slope angle check in `src/player.js` (snaps to gentle slopes; marks steep slopes as sliding candidates).
 - [x] Add step-climbing (small steps) — Completed 2026-02-03: Attempt step-up before push-out in collisions; added `tests/step.spec.js` to verify small step climb behavior.
+- [x] Add sliding on steep surfaces. — Completed 2026-02-26: Implemented downhill slide on steep raycasted surfaces in `src/js/player.js` by projecting gravity onto the slope plane and applying horizontal slide motion.
+- [x] Add static collider meshes for walls and floors. — Completed 2026-02-26: Added static floor and boundary wall collider meshes in `src/js/main.js` and registered them in `appState.colliders` for collision and ground queries.
+- [x] Add per-exhibit interactable bounding volumes. — Completed 2026-02-26: Added `src/js/interactables.js` and registered/updating bounds for demo exhibit and parkour platforms in `src/js/main.js`.
+- [x] Define modular room prefabs (About, Skills, Projects, Experience, Contact). — Completed 2026-02-26: Modularized world builders by extracting museum and parkour construction into `src/js/museum.js` and `src/js/parkour.js`.
 
 ---
 

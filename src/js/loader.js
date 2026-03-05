@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 
+const LOAD_TIMEOUT_MS = 8000;
+const SIMULATED_ASSET_URLS = ['/favicon.ico?1', '/favicon.ico?2', '/favicon.ico?3', '/favicon.ico?4', '/favicon.ico?5'];
+
 export function loadAssets(onProgress = () => {}) {
   return new Promise((resolve) => {
     const manager = new THREE.LoadingManager();
@@ -16,7 +19,7 @@ export function loadAssets(onProgress = () => {}) {
           console.warn('Loading timed out, resolving with errors:', errors);
           resolve({ errors });
         }
-      }, 8000);
+      }, LOAD_TIMEOUT_MS);
     };
 
     manager.onProgress = (url, itemsLoaded, itemsTotal) => {
@@ -39,7 +42,6 @@ export function loadAssets(onProgress = () => {}) {
 
     // Simulated asset list: use favicon.ico (provided by user) with query strings
     const loader = new THREE.TextureLoader(manager);
-    const urls = ['/favicon.ico?1', '/favicon.ico?2', '/favicon.ico?3', '/favicon.ico?4', '/favicon.ico?5'];
-    urls.forEach((u) => loader.load(u, () => {}, undefined, () => {}));
+    SIMULATED_ASSET_URLS.forEach((url) => loader.load(url, () => {}, undefined, () => {}));
   });
 } 

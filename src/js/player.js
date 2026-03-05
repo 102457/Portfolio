@@ -18,6 +18,7 @@ export function initPlayer(camera, domElement) {
   // Gamepad support
   let gamepadConnected = false;
   let prevGamepadButtons = [];
+  let prevTouchJump = false;
   window.addEventListener('gamepadconnected', () => { gamepadConnected = true; });
   window.addEventListener('gamepaddisconnected', () => { gamepadConnected = false; });
 
@@ -47,6 +48,8 @@ export function initPlayer(camera, domElement) {
   const lastPlatformPos = new THREE.Vector3();
   // temporary landing candidate for this frame
   let landingPlatform = null;
+  // collider currently supporting the player's feet this frame (attachable or not)
+  let groundedSurface = null;
 
   // Stamina / sprint system
   let runLock = false; // toggled run (auto-sprint)
@@ -56,9 +59,50 @@ export function initPlayer(camera, domElement) {
   const staminaRegen = 0.9; // stamina units regen per second when not sprinting
   const minStaminaToSprint = 0.2; // minimum stamina to allow sprinting
   let onGround = true;
+  // Tracks the Y of the surface the player is standing on (updated by landing snap, raycast, step-up).
+  // Used so the crouch-height interpolation computes height relative to the surface, not absolute camera Y.
+  let currentGroundY = 0;
 
   // UI hint element
   const hint = document.getElementById('controlsHint');
+
+  function emitCrouchChange(crouched) {
+    window.dispatchEvent(new CustomEvent('crouchchange', { detail: { crouched } }));
+  }
+
+  function emitRunLockChange() {
+    window.dispatchEvent(new CustomEvent('runlockchange', { detail: { runLock } }));
+  }
+
+  function getSceneColliders() {
+    if (window.appState && Array.isArray(window.appState.colliders)) return window.appState.colliders;
+    return window.sceneColliders || [];
+  }
+
+  function setActionState(action, pressed) {
+    switch (action) {
+      case 'forward': move.forward = !!pressed; break;
+      case 'backward': move.backward = !!pressed; break;
+      case 'left': move.left = !!pressed; break;
+      case 'right': move.right = !!pressed; break;
+      case 'rotateLeft': move.rotateLeft = !!pressed; break;
+      case 'rotateRight': move.rotateRight = !!pressed; break;
+      case 'sprintHold': move.sprint = !!pressed; break;
+      case 'crouchHold':
+        targetHeight = pressed ? crouchHeight : standHeight;
+        emitCrouchChange(!!pressed);
+        break;
+      case 'jump':
+        if (pressed && onGround) {
+          verticalVelocity = jumpSpeed;
+          onGround = false;
+          attachedPlatform = null;
+        }
+        break;
+      default:
+        break;
+    }
+  }
 
   controls.addEventListener('lock', () => {
     locked = true;
@@ -72,8 +116,27 @@ export function initPlayer(camera, domElement) {
     if (hint) hint.classList.remove('hidden');
   });
 
+  function normalizeCode(e) {
+    if (e.code && e.code !== 'Unidentified') return e.code;
+    if (!e.key) return '';
+
+    if (e.key === ' ') return 'Space';
+    if (e.key === 'Control') return 'ControlLeft';
+    if (e.key === 'Shift') return 'ShiftLeft';
+    if (e.key === 'Alt') return 'AltLeft';
+
+    if (e.key.length === 1) {
+      const upper = e.key.toUpperCase();
+      if (upper >= 'A' && upper <= 'Z') return `Key${upper}`;
+      if (upper >= '0' && upper <= '9') return `Digit${upper}`;
+    }
+
+    return e.key;
+  }
+
   function onKeyDown(e) {
-    const action = getActionForCode(e.code);
+    const code = normalizeCode(e);
+    const action = getActionForCode(code);
     switch (action) {
       case 'forward': move.forward = true; break;
       case 'backward': move.backward = true; break;
@@ -92,30 +155,31 @@ export function initPlayer(camera, domElement) {
         break;
       case 'crouchHold':
         targetHeight = crouchHeight;
-        window.dispatchEvent(new CustomEvent('crouchchange', { detail: { crouched: true } }));
+        emitCrouchChange(true);
         break;
       case 'crouchToggle':
         targetHeight = (targetHeight === crouchHeight) ? standHeight : crouchHeight;
-        window.dispatchEvent(new CustomEvent('crouchchange', { detail: { crouched: targetHeight === crouchHeight } }));
+        emitCrouchChange(targetHeight === crouchHeight);
         break;
       case 'runToggle':
         runLock = !runLock;
-        window.dispatchEvent(new CustomEvent('runlockchange', { detail: { runLock } }));
+        emitRunLockChange();
         break;
       default:
         // fallback to existing Arrow keys handling for accessibility
-        switch (e.code) {
+        switch (code) {
           case 'ArrowUp': move.forward = true; break;
           case 'ArrowDown': move.backward = true; break;
           case 'ArrowLeft': move.left = true; break;
           case 'ArrowRight': move.right = true; break;
           case 'ShiftLeft': case 'ShiftRight': move.sprint = true; break;
-          case 'ControlLeft': case 'ControlRight': targetHeight = crouchHeight; window.dispatchEvent(new CustomEvent('crouchchange', { detail: { crouched: true } })); break;
+          case 'ControlLeft': case 'ControlRight': targetHeight = crouchHeight; emitCrouchChange(true); break;
         }
     }
   }
   function onKeyUp(e) {
-    const action = getActionForCode(e.code);
+    const code = normalizeCode(e);
+    const action = getActionForCode(code);
     switch (action) {
       case 'forward': move.forward = false; break;
       case 'backward': move.backward = false; break;
@@ -126,17 +190,17 @@ export function initPlayer(camera, domElement) {
       case 'sprintHold': move.sprint = false; break;
       case 'crouchHold':
         targetHeight = standHeight;
-        window.dispatchEvent(new CustomEvent('crouchchange', { detail: { crouched: false } }));
+        emitCrouchChange(false);
         break;
       default:
         // arrow key fallbacks
-        switch (e.code) {
+        switch (code) {
           case 'ArrowUp': move.forward = false; break;
           case 'ArrowDown': move.backward = false; break;
           case 'ArrowLeft': move.left = false; break;
           case 'ArrowRight': move.right = false; break;
           case 'ShiftLeft': case 'ShiftRight': move.sprint = false; break;
-          case 'ControlLeft': case 'ControlRight': targetHeight = standHeight; window.dispatchEvent(new CustomEvent('crouchchange', { detail: { crouched: false } })); break;
+          case 'ControlLeft': case 'ControlRight': targetHeight = standHeight; emitCrouchChange(false); break;
         }
     }
   }
@@ -187,7 +251,7 @@ export function initPlayer(camera, domElement) {
       const prevY = prevGamepadButtons[3] || false;
       if (btnY && !prevY) {
         runLock = !runLock;
-        window.dispatchEvent(new CustomEvent('runlockchange', { detail: { runLock } }));
+        emitRunLockChange();
       }
 
       prevGamepadButtons = gp.buttons.map(b => !!b.pressed);
@@ -262,31 +326,41 @@ export function initPlayer(camera, domElement) {
     if (canUseKeyboard) controls.getObject().position.add(moveDelta);
 
     // Basic collision resolution (AABB horizontal) against scene colliders
-    if (window.sceneColliders && window.sceneColliders.length) {
+    const sceneColliders = getSceneColliders();
+    if (sceneColliders.length) {
       const pos = controls.getObject().position;
-      const playerRadius = 0.35;
-      const push = new THREE.Vector3(0, 0, 0);
-      // Use player's mid-height (camera is at head height) so vertical overlap with short obstacles is detected
-      const posForCollision = pos.clone();
-      posForCollision.y -= (standHeight * 0.5);
+
+      // Effective player height: how high the camera currently sits above the ground surface.
+      // This interpolates naturally with camera Y movement, so collision height transitions
+      // smoothly during crouch/uncrouch instead of jumping instantly to targetHeight.
+      // Using this prevents the uncrouch sideways-push bug where feet temporarily ghost
+      // through the platform floor the moment targetHeight changes.
+      const effectivePlayerHeight = Math.min(standHeight, Math.max(crouchHeight, pos.y - currentGroundY));
 
       let landedOnCollider = false;
+      groundedSurface = null;
       // reset landing candidate each frame
       landingPlatform = null;
       // First pass: check for landing/snapping to top surfaces
       try {
-        window.sceneColliders.forEach((m) => {
+        sceneColliders.forEach((m) => {
           try {
             const box = getMeshAABB(m);
             if (!box) return;
-            const feetY = pos.y - standHeight; // player's foot world Y (relative to standing height)
-            if (verticalVelocity <= 0 && feetY <= box.max.y + 0.05 && feetY >= box.min.y - 1.0) {
+            // Use effectivePlayerHeight so feetY is correct whether standing or crouching
+            const feetY = pos.y - effectivePlayerHeight;
+            // Only snap if: falling/stationary, the ledge top is within the bottom 25% of the player
+            // (box.max.y - feetY <= stepHeight), and feet are at or slightly above the surface.
+            // This prevents walking into tall walls from warping you on top.
+            if (verticalVelocity <= 0 && feetY <= box.max.y + 0.05 && feetY >= box.max.y - stepHeight) {
               if (pos.x >= box.min.x - playerRadius && pos.x <= box.max.x + playerRadius && pos.z >= box.min.z - playerRadius && pos.z <= box.max.z + playerRadius) {
                 // snap to collider top using current `targetHeight` so crouch state is honored
                 controls.getObject().position.y = box.max.y + targetHeight;
                 verticalVelocity = 0;
                 onGround = true;
+                currentGroundY = box.max.y;
                 landedOnCollider = true;
+                groundedSurface = m;
                 // only attach to platforms marked attachable
                 if (m.userData && m.userData.attachable) landingPlatform = m;
               }
@@ -299,10 +373,16 @@ export function initPlayer(camera, domElement) {
         console.error('Landing pass failed', e);
       }
 
-      // Attach to platform if we landed on one, so rotation/expanded AABB won't push us off
+      // Attach to platform if we landed on one, so rotation/expanded AABB won't push us off.
+      // IMPORTANT: only initialise lastPlatformPos when we NEWLY attach to a platform.
+      // If we updated it every frame, the inter-frame delta in the movement section below would
+      // always be zero (both reads happen in the same frame) and the player would never move
+      // with the platform.
       if (landedOnCollider) {
+        const prevAttached = attachedPlatform;
         attachedPlatform = landingPlatform;
-        if (attachedPlatform && attachedPlatform.getWorldPosition) {
+        if (attachedPlatform && attachedPlatform !== prevAttached && attachedPlatform.getWorldPosition) {
+          // First frame attached: seed lastPlatformPos so next frame's delta is correct
           attachedPlatform.getWorldPosition(lastPlatformPos);
         }
       } else {
@@ -343,106 +423,66 @@ export function initPlayer(camera, domElement) {
         }
       }
 
-      // Recompute position for collision checks after any snapping
-      const posAfterSnap = controls.getObject().position.clone();
-      const posForCollisionAfter = posAfterSnap.clone();
-      posForCollisionAfter.y -= (standHeight * 0.5);
+      // Second pass: horizontal push-out + step-up, applied per-collider.
+      // 3 iterations lets corner situations (two perpendicular walls) converge correctly.
+      for (let iter = 0; iter < 3; iter++) {
+        let anyPush = false;
+        sceneColliders.forEach((m) => {
+          // Skip the platform we're standing on to avoid spurious edge-pushes
+          if (attachedPlatform && m === attachedPlatform) return;
+          if (groundedSurface && m === groundedSurface) return;
 
-      // Second pass: horizontal push-outs using updated position
-      window.sceneColliders.forEach((m) => {
-        // skip collisions with the platform we're attached to to avoid push outs caused by rotation/expanded AABB
-        if (attachedPlatform && m === attachedPlatform) return;
-        const playerHeightForCollision = standHeight; // use standing height for broad phase
-        const p = resolveAABBCollision(posForCollisionAfter, playerRadius, m, playerHeightForCollision);
-        if (p.lengthSq() > 0) push.add(p);
-      });
+          // Use effectivePlayerHeight so feet are always at the actual surface level,
+          // whether standing, crouching, or mid-way through the transition.
+          const p = resolveAABBCollision(controls.getObject().position, playerRadius, m, effectivePlayerHeight);
+          if (p.lengthSq() < 1e-8) return;
 
-      // If there's a push (we're colliding), try an improved step-up: detect per-collider if the top is reachable and snap onto it
-      if (push.lengthSq() > 0) {
-        let stepped = false;
-        const feetY = controls.getObject().position.y - standHeight;
-
-        for (let i = 0; i < window.sceneColliders.length; i++) {
-          const m = window.sceneColliders[i];
-          if (attachedPlatform && m === attachedPlatform) continue;
+          // Attempt step-up onto this collider before pushing the player away
+          let stepped = false;
           try {
             const box = getMeshAABB(m);
-            if (!box) continue;
-
-            const topDiff = box.max.y - feetY;
-            // Only consider stepping if the obstacle top is within reach
-            if (topDiff > 0 && topDiff <= stepHeight) {
-              // how close horizontally are we to the box footprint
-              const closestX = Math.max(box.min.x, Math.min(controls.getObject().position.x, box.max.x));
-              const closestZ = Math.max(box.min.z, Math.min(controls.getObject().position.z, box.max.z));
-              const dx = controls.getObject().position.x - closestX;
-              const dz = controls.getObject().position.z - closestZ;
-              const distSq = dx * dx + dz * dz;
-              const maxApproach = (playerRadius + 0.45);
-              if (distSq <= maxApproach * maxApproach) {
-                // propose a position on top of the box
+            if (box) {
+              const feetY = controls.getObject().position.y - effectivePlayerHeight;
+              const topDiff = box.max.y - feetY;
+              // Only step if the ledge is reachable and we're moving into it
+              if (topDiff > 0 && topDiff <= stepHeight) {
                 const proposed = controls.getObject().position.clone();
                 proposed.y = box.max.y + targetHeight;
-                // push x,z slightly into the box interior, but keep within safe margin
-                proposed.x = Math.max(box.min.x + playerRadius * 0.9, Math.min(proposed.x, box.max.x - playerRadius * 0.9));
-                proposed.z = Math.max(box.min.z + playerRadius * 0.9, Math.min(proposed.z, box.max.z - playerRadius * 0.9));
-
-                // check collisions at proposed position against other colliders
-                let collides = false;
-                for (let j = 0; j < window.sceneColliders.length; j++) {
-                  const other = window.sceneColliders[j];
-                  if (other === m) continue; // ignore the platform we're stepping onto
-                  const ptest = resolveAABBCollision(new THREE.Vector3(proposed.x, proposed.y, proposed.z), playerRadius, other, standHeight);
-                  if (ptest.lengthSq() > 1e-6) { collides = true; break; }
+                // Check no other collider blocks the step destination
+                let blocked = false;
+                for (const other of sceneColliders) {
+                  if (other === m || (attachedPlatform && other === attachedPlatform) || (groundedSurface && other === groundedSurface)) continue;
+                  if (resolveAABBCollision(proposed, playerRadius, other, effectivePlayerHeight).lengthSq() > 1e-8) {
+                    blocked = true;
+                    break;
+                  }
                 }
-
-                if (!collides) {
-                  // success: snap on top and attach if attachable
+                if (!blocked) {
                   controls.getObject().position.copy(proposed);
                   verticalVelocity = 0;
                   onGround = true;
+                  currentGroundY = box.max.y;
+                  groundedSurface = m;
                   stepped = true;
                   if (m.userData && m.userData.attachable) {
                     attachedPlatform = m;
                     if (attachedPlatform.getWorldPosition) attachedPlatform.getWorldPosition(lastPlatformPos);
                   }
-                  break;
                 }
               }
             }
-          } catch (e) {
-            // ignore collider errors
-          }
-        }
+          } catch (_) { /* ignore individual collider errors */ }
 
-        if (!stepped) {
-          // fallback to previous behavior: try raising player by stepHeight and test general collisions
-          const posStep = controls.getObject().position.clone();
-          posStep.y += stepHeight;
-          const posForCollisionStep = posStep.clone();
-          posForCollisionStep.y -= (standHeight * 0.5);
-          let pushAfterStep = new THREE.Vector3(0, 0, 0);
-          window.sceneColliders.forEach((m) => {
-            // skip platform we're attached to when testing step
-            if (attachedPlatform && m === attachedPlatform) return;
-            const p = resolveAABBCollision(posForCollisionStep, playerRadius, m, standHeight);
-            if (p.lengthSq() > 0) pushAfterStep.add(p);
-          });
-          if (pushAfterStep.lengthSq() === 0) {
-            // stepping up succeeds, apply it
-            controls.getObject().position.y += stepHeight;
-            // clear push and keep moving
-          } else {
-            // clamp push to avoid huge corrections
-            const maxPush = 0.8;
-            if (push.length() > maxPush) push.setLength(maxPush);
-            controls.getObject().position.add(push);
-            // Project velocity away from push direction to avoid sticking
-            const pushDir = push.clone().normalize();
-            const velAlong = pushDir.multiplyScalar(velocity.dot(pushDir));
-            velocity.sub(velAlong);
+          if (!stepped) {
+            // Push the player out of the collider and cancel the velocity component pointing into it
+            controls.getObject().position.add(p);
+            const pushDir = p.clone().normalize();
+            const velAlong = velocity.dot(pushDir);
+            if (velAlong < 0) velocity.addScaledVector(pushDir, -velAlong);
           }
-        }
+          anyPush = true;
+        });
+        if (!anyPush) break; // no collisions this iteration — converged
       }
     }
 
@@ -456,9 +496,11 @@ export function initPlayer(camera, domElement) {
     verticalVelocity += gravity * delta;
     const newY = controls.getObject().position.y + verticalVelocity * delta;
 
-    // Smoothly interpolate camera target height for crouching
+    // Smoothly interpolate camera target height for crouching.
+    // heightDelta is surface-relative: compare camera Y to (groundSurface + targetHeight).
+    // This prevents the branch firing on raised platforms simply because currentY > targetHeight.
     const currentY = controls.getObject().position.y;
-    const heightDelta = targetHeight - currentY;
+    const heightDelta = (currentGroundY + targetHeight) - currentY;
     if (Math.abs(heightDelta) > 0.001 && onGround) {
       // Move towards target height smoothly when on ground
       const maxDelta = crouchSpeed * delta * Math.sign(heightDelta);
@@ -468,10 +510,18 @@ export function initPlayer(camera, domElement) {
       verticalVelocity = 0;
       onGround = true;
     } else {
-      // Raycast down to detect ground and slopes
+      // Raycast down to detect ground and slopes.
+      // Only snap if we are not actively jumping upward — positive verticalVelocity means the player
+      // just jumped, and snapping would kill the jump immediately.
+      // raycaster.far limits detection to just below the player's feet so a jump apex over a platform
+      // doesn't immediately snap the player back down before they've risen.
       const pos = controls.getObject().position.clone();
+      raycaster.far = targetHeight + 0.35; // origin is 0.1 above camera, so this reaches ~0.25m below feet
       raycaster.set(new THREE.Vector3(pos.x, pos.y + 0.1, pos.z), new THREE.Vector3(0, -1, 0));
-      const intersects = (window.sceneColliders || []).length ? raycaster.intersectObjects(window.sceneColliders, true) : [];
+      const sceneColliders = getSceneColliders();
+      const intersects = (verticalVelocity <= 0 && sceneColliders.length)
+        ? raycaster.intersectObjects(sceneColliders, true)
+        : [];
       if (intersects && intersects.length) {
         const hit = intersects[0];
         // compute world normal
@@ -479,6 +529,7 @@ export function initPlayer(camera, domElement) {
         const angle = Math.acos(Math.max(-1, Math.min(1, normal.dot(new THREE.Vector3(0, 1, 0)))));
         if (angle <= maxSlopeAngle) {
           // on gentle slope: snap to ground
+          currentGroundY = hit.point.y;
           const groundY = hit.point.y + targetHeight;
           controls.getObject().position.y = groundY;
           verticalVelocity = 0;
@@ -486,14 +537,23 @@ export function initPlayer(camera, domElement) {
         } else {
           // steep slope: treat as sliding
           onGround = false;
-          // TODO: add sliding behavior if desired (small slide force)
           controls.getObject().position.y = newY;
+          // Slide down steep slopes by projecting gravity onto slope tangent plane.
+          const gravityVec = new THREE.Vector3(0, gravity, 0);
+          const downhill = gravityVec.sub(normal.clone().multiplyScalar(gravityVec.dot(normal)));
+          downhill.y = 0;
+          if (downhill.lengthSq() > 1e-8) {
+            downhill.normalize();
+            const slideSpeed = Math.min(maxSpeed * 0.7, Math.max(0.6, -gravity * delta * 0.25));
+            controls.getObject().position.addScaledVector(downhill, slideSpeed * delta);
+          }
         }
       } else {
         // No ground intersection; apply vertical physics and ground collision against flat ground at y=0
         const groundY = Math.min(targetHeight, standHeight); // if target lower (crouching), allow lower ground
         if (newY <= groundY) {
           // Snap to the current targetHeight (crouch or stand)
+          currentGroundY = 0;
           controls.getObject().position.y = targetHeight;
           verticalVelocity = 0;
           onGround = true;
@@ -512,8 +572,9 @@ export function initPlayer(camera, domElement) {
     isLocked() { return locked || !!window.__FORCE_LOCKED; },
     getControls() { return controls; },
     update,
+    setActionState,
     getStatus() { return { stamina, maxStamina, runLock, onGround, crouched: targetHeight === crouchHeight, gamepadConnected }; },
-    toggleRunLock() { runLock = !runLock; window.dispatchEvent(new CustomEvent('runlockchange', { detail: { runLock } })); }
+    toggleRunLock() { runLock = !runLock; emitRunLockChange(); }
   };
 
   // show hint initially

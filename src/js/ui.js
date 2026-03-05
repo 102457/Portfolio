@@ -1,9 +1,27 @@
-import { getMapping, getKeyFor, setKeyFor, resetToDefaults } from './keybindings.js';
+import { getMapping, setKeyFor, resetToDefaults } from './keybindings.js';
 
 const overlay = document.getElementById('overlay');
 const enterBtn = document.getElementById('enterBtn');
 const demoBtn = document.getElementById('demoBtn');
 const settingsBtn = document.getElementById('settingsBtn');
+
+function requestPointerLock(source) {
+  if (window.player && window.player.lock) {
+    try {
+      window.player.lock();
+    } catch (err) {
+      console.warn(`Pointer lock request failed on ${source}:`, err);
+    }
+  }
+}
+
+function setLoaderVisibility(visible) {
+  const loaderEl = document.getElementById('loader');
+  if (!loaderEl) return;
+
+  loaderEl.classList.toggle('hidden', !visible);
+  loaderEl.setAttribute('aria-hidden', visible ? 'false' : 'true');
+}
 
 function hideOverlay() {
   overlay.classList.add('hidden');
@@ -17,17 +35,14 @@ enterBtn.addEventListener('click', () => {
   hideOverlay();
 
   // Try to request pointer lock immediately while in a user gesture (strongly preferred)
-  if (window.player && window.player.lock) {
-    try { window.player.lock(); } catch (err) { console.warn('Immediate pointer lock request failed:', err); }
-  }
+  requestPointerLock('enter click');
 
   // Show loader and start asset loading if the function is available
   const loaderEl = document.getElementById('loader');
   const progressBar = document.getElementById('loaderProgress');
   const percent = document.getElementById('loaderPercent');
   if (loaderEl && progressBar && percent) {
-    loaderEl.classList.remove('hidden');
-    loaderEl.setAttribute('aria-hidden', 'false');
+    setLoaderVisibility(true);
   }
 
   if (window.startLoading) {
@@ -38,27 +53,18 @@ enterBtn.addEventListener('click', () => {
       if (result && result.errors && result.errors.length) {
         console.warn('Some assets failed to load:', result.errors);
       }
-      if (loaderEl) {
-        loaderEl.classList.add('hidden');
-        loaderEl.setAttribute('aria-hidden', 'true');
-      }
+      setLoaderVisibility(false);
 
       // Do not attempt pointer lock here (needs a user gesture). The user can click the hint or canvas to re-enter.
 
     }).catch((err) => {
       console.error('Loading failed unexpectedly', err);
-      if (loaderEl) {
-        loaderEl.classList.add('hidden');
-        loaderEl.setAttribute('aria-hidden', 'true');
-      }
+      setLoaderVisibility(false);
     });
   } else {
     // no loader function: hide loader after a short delay
     setTimeout(() => {
-      if (loaderEl) {
-        loaderEl.classList.add('hidden');
-        loaderEl.setAttribute('aria-hidden', 'true');
-      }
+      setLoaderVisibility(false);
     }, 700);
   }
 });
@@ -144,16 +150,12 @@ overlay.addEventListener('click', (e) => {
 const hintEl = document.getElementById('controlsHint');
 if (hintEl) {
   hintEl.addEventListener('click', () => {
-    if (window.player && window.player.lock) {
-      try { window.player.lock(); } catch (err) { console.warn('Pointer lock request failed on hint click:', err); }
-    }
+    requestPointerLock('hint click');
   });
   hintEl.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      if (window.player && window.player.lock) {
-        try { window.player.lock(); } catch (err) { console.warn('Pointer lock request failed on hint key:', err); }
-      }
+      requestPointerLock('hint key');
     }
   });
 }
@@ -168,7 +170,7 @@ if (appEl) {
     const loaderHidden = !loader || loader.classList.contains('hidden');
 
     if (overlayHidden && loaderHidden && window.player && window.player.lock && !window.player.isLocked()) {
-      try { window.player.lock(); } catch (err) { console.warn('Pointer lock request failed on app click:', err); }
+      requestPointerLock('app click');
     }
   });
 }

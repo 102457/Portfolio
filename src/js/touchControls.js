@@ -32,6 +32,19 @@ export function initTouchControls() {
   // State
   const state = { x: 0, y: 0, jump: false, sprint: false };
 
+  function bindButtonState(button, key) {
+    button.addEventListener('touchstart', (e) => {
+      state[key] = true;
+      e.preventDefault();
+    });
+    button.addEventListener('touchend', (e) => {
+      state[key] = false;
+      e.preventDefault();
+    });
+    button.addEventListener('mousedown', () => { state[key] = true; });
+    button.addEventListener('mouseup', () => { state[key] = false; });
+  }
+
   // Joystick handling
   let active = false;
   let center = { x: 0, y: 0 };
@@ -73,15 +86,8 @@ export function initTouchControls() {
   window.addEventListener('mouseup', end);
 
   // Buttons
-  btnJump.addEventListener('touchstart', (e) => { state.jump = true; e.preventDefault(); });
-  btnJump.addEventListener('touchend', (e) => { state.jump = false; e.preventDefault(); });
-  btnJump.addEventListener('mousedown', () => { state.jump = true; });
-  btnJump.addEventListener('mouseup', () => { state.jump = false; });
-
-  btnSprint.addEventListener('touchstart', (e) => { state.sprint = true; e.preventDefault(); });
-  btnSprint.addEventListener('touchend', (e) => { state.sprint = false; e.preventDefault(); });
-  btnSprint.addEventListener('mousedown', () => { state.sprint = true; });
-  btnSprint.addEventListener('mouseup', () => { state.sprint = false; });
+  bindButtonState(btnJump, 'jump');
+  bindButtonState(btnSprint, 'sprint');
 
   return {
     getState() { return state; },
