@@ -22,15 +22,19 @@ export function initTouchControls() {
   const btnSprint = document.createElement('button');
   btnSprint.className = 'action sprint';
   btnSprint.textContent = 'Sprint';
+  const btnInteract = document.createElement('button');
+  btnInteract.className = 'action interact';
+  btnInteract.textContent = 'E';
   right.appendChild(btnJump);
   right.appendChild(btnSprint);
+  right.appendChild(btnInteract);
 
   container.appendChild(left);
   container.appendChild(right);
   document.body.appendChild(container);
 
   // State
-  const state = { x: 0, y: 0, jump: false, sprint: false };
+  const state = { x: 0, y: 0, jump: false, sprint: false, interact: false };
 
   function bindButtonState(button, key) {
     button.addEventListener('touchstart', (e) => {
@@ -88,6 +92,7 @@ export function initTouchControls() {
   // Buttons
   bindButtonState(btnJump, 'jump');
   bindButtonState(btnSprint, 'sprint');
+  bindButtonState(btnInteract, 'interact');
 
   return {
     getState() { return state; },

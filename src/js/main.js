@@ -7,10 +7,17 @@ import { initTouchControls } from './touchControls.js';
 import { createMuseum } from './museum.js';
 import { createParkour } from './parkour.js';
 import { registerInteractable, updateInteractableBounds } from './interactables.js';
+import { initDebug } from './debug.js';
+import { createExhibitFrames, createFeaturedPodiums } from './exhibitFrames.js';
+import { open as openExhibitModal, getIsOpen as isExhibitModalOpen } from './exhibitModal.js';
+
+// Reduced-motion preference
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Scene
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xf0f0f5);
+scene.fog = new THREE.Fog(0xf0f0f5, 15, 45);
 
 // Camera
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
@@ -20,6 +27,8 @@ camera.position.set(0, 1.6, 5);
 const player = initPlayer(camera, document.body);
 // expose globally for UI to request pointer lock
 window.player = player;
+// Disable head-bob when reduced-motion is preferred
+if (reducedMotion && player.setHeadBob) player.setHeadBob(false);
 // expose camera for tests and debug
 window.appCamera = camera;
 // expose scene/THREE for tests and debug helpers
@@ -50,6 +59,15 @@ scene.add(hemi);
 const dir = new THREE.DirectionalLight(0xffffff, 0.8);
 dir.position.set(5, 10, 7.5);
 dir.castShadow = true;
+dir.shadow.mapSize.width = 1024;
+dir.shadow.mapSize.height = 1024;
+dir.shadow.camera.left = -25;
+dir.shadow.camera.right = 25;
+dir.shadow.camera.top = 25;
+dir.shadow.camera.bottom = -25;
+dir.shadow.camera.near = 0.5;
+dir.shadow.camera.far = 50;
+dir.shadow.bias = -0.001;
 scene.add(dir);
 
 createMuseum(scene, appState);
@@ -88,6 +106,15 @@ parkour.platforms.forEach((platform, index) => {
   });
 });
 window.interactableVolumes = appState.interactables;
+
+// Debug visualization
+const debug = initDebug(appState);
+
+// Exhibit framed artworks on walls
+const exhibitPieces = createExhibitFrames(scene, appState);
+
+// Featured project podiums
+const podiums = createFeaturedPodiums(scene, appState);
 
 // Resize handler
 window.addEventListener('resize', onWindowResize);
@@ -143,6 +170,87 @@ if ('ontouchstart' in window) {
   if (ph) ph.setAttribute('aria-hidden', 'true');
 } 
 
+// --- Interaction highlight ---
+let highlightedMesh = null;
+const savedEmissive = new THREE.Color();
+
+window.addEventListener('interacttargetchange', (e) => {
+  // Restore previous highlight
+  if (highlightedMesh && highlightedMesh.material) {
+    highlightedMesh.material.emissive.copy(savedEmissive);
+    highlightedMesh = null;
+  }
+  // Apply new highlight
+  const target = e.detail && e.detail.target;
+  if (target && target.mesh && target.mesh.material && target.mesh.material.emissive) {
+    highlightedMesh = target.mesh;
+    savedEmissive.copy(highlightedMesh.material.emissive);
+    highlightedMesh.material.emissive.set(0x335599);
+  }
+});
+
+// --- Exhibit dolly transition state ---
+let exhibitDolly = null; // { from, to, duration, elapsed, exhibitId }
+
+window.addEventListener('interactaction', (e) => {
+  const target = e.detail && e.detail.target;
+  if (!target) return;
+  // Open exhibit modal if this interactable has exhibit content
+  if (target.id && !isExhibitModalOpen() && !exhibitDolly) {
+    // Resolve podium IDs to base exhibit ID
+    const exhibitId = target.id.endsWith('_podium') ? target.id.replace('_podium', '') : target.id;
+    if (reducedMotion) {
+      // Skip dolly animation, open immediately
+      openExhibitModal(exhibitId);
+      return;
+    }
+    // Compute a position slightly in front of the exhibit mesh
+    const meshPos = new THREE.Vector3();
+    if (target.mesh) target.mesh.getWorldPosition(meshPos);
+    const camPos = camera.position.clone();
+    // Dolly to 60% of the way toward the exhibit
+    const dollyTarget = camPos.clone().lerp(meshPos, 0.6);
+    dollyTarget.y = camera.position.y; // keep same height
+    exhibitDolly = { from: camPos, to: dollyTarget, duration: 0.35, elapsed: 0, exhibitId };
+  }
+});
+
+// --- Proximity detection ---
+const proximityRadius = 5.0; // meters
+const activeProximity = new Set();
+const _proxVec = new THREE.Vector3();
+
+function updateProximity() {
+  if (!appState.interactables.length) return;
+  const camPos = camera.position;
+  let closestInRange = null;
+  let closestDist = Infinity;
+
+  appState.interactables.forEach((entry) => {
+    if (!entry || !entry.bounds) return;
+    entry.bounds.getCenter(_proxVec);
+    const dist = camPos.distanceTo(_proxVec);
+    const wasInside = activeProximity.has(entry.id);
+
+    if (dist < proximityRadius) {
+      if (!wasInside) {
+        activeProximity.add(entry.id);
+        window.dispatchEvent(new CustomEvent('proximityenter', { detail: { target: entry } }));
+      }
+      if (dist < closestDist) { closestDist = dist; closestInRange = entry; }
+    } else if (wasInside) {
+      activeProximity.delete(entry.id);
+      window.dispatchEvent(new CustomEvent('proximityleave', { detail: { target: entry } }));
+    }
+  });
+
+  if (closestInRange && hud) {
+    hud.showProximity(closestInRange.label || closestInRange.id);
+  } else if (hud) {
+    hud.hideProximity();
+  }
+}
+
 // Animation loop
 function animate() {
   requestAnimationFrame(animate);
@@ -159,8 +267,16 @@ function animate() {
   }
 
   updateInteractableBounds(appState);
+  updateProximity();
 
-  box.rotation.y += delta * 0.5;
+  box.rotation.y += delta * (reducedMotion ? 0 : 0.5);
+
+  // Rotate featured podium showcase cubes
+  if (!reducedMotion) {
+    podiums.forEach(p => {
+      if (p.mesh) { p.mesh.rotation.y += delta * 0.8; p.mesh.rotation.x = Math.sin(clock.getElapsedTime() * 0.5) * 0.15; }
+    });
+  }
 
   // Update moving parkour platforms
   if (appState.parkourPlatforms.length) {
@@ -180,6 +296,23 @@ function animate() {
 
   // camera transition lerp (only when pointer lock is NOT active)
   const playerLocked = (window.player && window.player.isLocked && window.player.isLocked());
+
+  // Exhibit dolly animation
+  if (exhibitDolly) {
+    exhibitDolly.elapsed += delta;
+    const t = Math.min(1, exhibitDolly.elapsed / exhibitDolly.duration);
+    const eased = t * (2 - t); // ease-out quad
+    camera.position.lerpVectors(exhibitDolly.from, exhibitDolly.to, eased);
+    if (window.player && window.player.getControls) {
+      try { window.player.getControls().getObject().position.copy(camera.position); } catch (_) {}
+    }
+    if (t >= 1) {
+      const eid = exhibitDolly.exhibitId;
+      exhibitDolly = null;
+      openExhibitModal(eid);
+    }
+  }
+
   if (!playerLocked && cameraMove) {
     const t = Math.min(1, (clock.getElapsedTime() - cameraMove.start) / cameraMove.duration);
     camera.position.lerpVectors(cameraMove.from, cameraMove.to, t);
@@ -193,5 +326,8 @@ function animate() {
   }
 
   renderer.render(scene, camera);
+
+  // Debug overlay update
+  if (debug && debug.isActive()) debug.update(delta);
 }
 animate();

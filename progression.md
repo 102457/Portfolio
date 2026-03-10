@@ -42,17 +42,17 @@ This file is a single-source checklist of atomic features and tasks for the 3D m
 - [ ] Integrate three-mesh-bvh for fast collision queries.
 - [x] Add static collider meshes for walls and floors. — Completed 2026-02-26: Added floor and boundary wall collider meshes in `src/js/main.js` and registered them in `appState.colliders`.
 - [x] Add per-exhibit interactable bounding volumes. — Completed 2026-02-26: Added `src/js/interactables.js` with Box3 bounds per exhibit/platform and per-frame bounds refresh in `src/js/main.js`.
-- [ ] Add proximity triggers for UI popups.
-- [ ] Add raycast-based interaction system from camera.
-- [ ] Add debug mode to visualize colliders and rays.
+- [x] Add proximity triggers for UI popups. — Completed 2026-03-10: Added distance-based proximity detection in `src/js/main.js` (5m radius), `proximityenter`/`proximityleave` custom events, and floating proximity popup in HUD.
+- [x] Add raycast-based interaction system from camera. — Completed 2026-03-10: Added forward raycaster in `src/js/player.js` (3m range) against registered interactables, `interacttargetchange`/`interactaction` events, crosshair reticle with active state, "Press E" tooltip in HUD, mesh emissive highlight, and E keybinding in `src/js/keybindings.js`.
+- [x] Add debug mode to visualize colliders and rays. — Completed 2026-03-10: Added `src/js/debug.js` with BoxHelper wireframes for colliders, Box3Helper for interactables, ArrowHelper for interaction ray, FPS counter, toggleable via `?debug=1` URL param or F3 key.
 
 ### Camera, Cinematics & Transitions
-- [ ] Smooth camera transitions to exhibits (dolly).
+- [x] Smooth camera transitions to exhibits (dolly). — Completed 2026-03-10: Added exhibit dolly animation in `src/js/main.js` — camera lerps 60% toward exhibit mesh with ease-out quad over 0.35s before opening modal.
 - [ ] Implement cinematic camera focus on NPC during dialogue.
-- [ ] Add camera smoothing when turning to reduce jitter.
+- [x] Add camera smoothing when turning to reduce jitter. — Completed 2026-03-10: Reduced PointerLockControls `pointerSpeed` to 0.8 in `src/js/player.js` for smoother mouse look without breaking pitch clamping.
 - [ ] Add head-bob subtle effect toggled by settings.
 - [ ] Add depth-of-field transitions for focus moments.
-- [ ] Add UI-safe camera bounds (prevent clipping through geometry).
+- [x] Add UI-safe camera bounds (prevent clipping through geometry). — Completed 2026-03-10: Added position clamping in `src/js/player.js` update() to keep player inside museum walls (accounting for playerRadius).
 
 ### NPC Guide — Behavior & AI
 - [ ] Create NPC model loader and wrap in `NPC` class.
@@ -68,33 +68,33 @@ This file is a single-source checklist of atomic features and tasks for the 3D m
 
 ### Exhibits & Rooms
 - [x] Define modular room prefabs (About, Skills, Projects, Experience, Contact). — Completed 2026-02-26: Began modular world-building extraction with dedicated scene modules (`src/js/museum.js` and `src/js/parkour.js`) as prefab-style builders.
-- [ ] Add framed artwork display system (image + metadata).
+- [x] Add framed artwork display system (image + metadata). — Completed 2026-03-10: Added `src/js/exhibitFrames.js` that creates framed colored panels on museum walls from exhibit data, with ExtrudeGeometry frame, title plate, and per-wall positioning.
 - [ ] Add holographic screen component (emissive shader + content).
 - [ ] Add interactive 3D object exhibit type with rotation/zoom.
 - [ ] Add video panel exhibit with play/pause and captions.
-- [ ] Add external-link exhibit with preview and safe outbound link confirmation.
+- [x] Add external-link exhibit with preview and safe outbound link confirmation. — Completed 2026-03-10: Replaced direct links with confirmation button in `src/js/exhibitModal.js` — shows URL preview and `window.confirm()` before `window.open()` with noopener/noreferrer.
 - [ ] Add exhibit proximity auto-zoom camera behavior (optional, toggleable).
-- [ ] Add exhibit information overlay panels (HTML accessible).
+- [x] Add exhibit information overlay panels (HTML accessible). — Completed 2026-03-10: Added `src/js/exhibitModal.js` with accessible dialog overlay showing title, description, link, and tags from exhibit content data.
 - [ ] Add a "featured project" podium with special animation.
 
 ### Interactions & UX
-- [ ] Implement click / 'E' to interact action mapping.
-- [ ] Add hover/focus indicators for interactive objects.
-- [ ] Add hover tooltip and keyboard hint UI.
-- [ ] Add modal overlay with detailed exhibit content (focus trap).
+- [x] Implement click / 'E' to interact action mapping. — Completed 2026-03-10: Added E keybinding in `src/js/keybindings.js`, interact action in `src/js/player.js`, touch interact button, and `interactaction` event.
+- [x] Add hover/focus indicators for interactive objects. — Completed 2026-03-10: Emissive highlight on targeted mesh via `interacttargetchange` event in `src/js/main.js`.
+- [x] Add hover tooltip and keyboard hint UI. — Completed 2026-03-10: "Press E — {label}" tooltip in HUD crosshair area, shown/hidden based on raycast target.
+- [x] Add modal overlay with detailed exhibit content (focus trap). — Completed 2026-03-10: Added `src/js/exhibitModal.js` with focus trap, ESC to close, backdrop click close, ARIA dialog attributes, and `exhibitmodalopen`/`exhibitmodalclose` events.
 - [ ] Add "inspect" camera mode for close up on 3D exhibits.
 - [ ] Add bookmarking/saving exhibits to a "favorites" list.
 - [ ] Add exhibit-specific audio narration with subtitles.
 
 ### Lighting & Visual Effects
 - [ ] Add HDRI environment lighting.
-- [ ] Add directional key light with soft shadows.
+- [x] Add directional key light with soft shadows. — Completed 2026-03-10: Configured DirectionalLight shadow map (1024×1024, camera bounds ±25, bias -0.001) in `src/js/main.js`.
 - [ ] Implement area lights for display cases.
 - [ ] Add baked lightmaps for static elements.
 - [ ] Add volumetric light shafts for atrium areas.
 - [ ] Add subtle SSAO for depth enhancement.
 - [ ] Add bloom for holographic elements.
-- [ ] Add fog for depth and atmosphere.
+- [x] Add fog for depth and atmosphere. — Completed 2026-03-10: Added `THREE.Fog(0xf0f0f5, 15, 45)` matching scene background color in `src/js/main.js`.
 - [ ] Add tunable color grading LUT pipeline.
 
 ### Audio & SFX
@@ -116,7 +116,7 @@ This file is a single-source checklist of atomic features and tasks for the 3D m
 - [ ] Add tour replay function to jump between visited exhibits.
 
 ### Content & Authoring
-- [ ] Create JSON-driven content schema for exhibits and rooms.
+- [x] Create JSON-driven content schema for exhibits and rooms. — Completed 2026-03-10: Added `src/js/exhibits.js` with exhibit data (id, room, type, title, description, color, wall, link, tags) and lookup functions.
 - [ ] Add admin UI or simple script to import content items.
 - [ ] Add localization support for multiple languages.
 - [ ] Add runtime content hot-reload for dev convenience.
@@ -233,6 +233,16 @@ This file is a single-source checklist of atomic features and tasks for the 3D m
 - [x] Add static collider meshes for walls and floors. — Completed 2026-02-26: Added static floor and boundary wall collider meshes in `src/js/main.js` and registered them in `appState.colliders` for collision and ground queries.
 - [x] Add per-exhibit interactable bounding volumes. — Completed 2026-02-26: Added `src/js/interactables.js` and registered/updating bounds for demo exhibit and parkour platforms in `src/js/main.js`.
 - [x] Define modular room prefabs (About, Skills, Projects, Experience, Contact). — Completed 2026-02-26: Modularized world builders by extracting museum and parkour construction into `src/js/museum.js` and `src/js/parkour.js`.
+- [x] Add proximity triggers for UI popups. — Completed 2026-03-10: Added distance-based proximity detection in `src/js/main.js` (5m radius), `proximityenter`/`proximityleave` custom events, and floating proximity popup in HUD.
+- [x] Add raycast-based interaction system from camera. — Completed 2026-03-10: Added forward raycaster in `src/js/player.js` (3m range) against registered interactables, interaction events, crosshair reticle, "Press E" tooltip, mesh emissive highlight, E keybinding, touch interact button, and `tests/interaction.spec.js` (5 new E2E tests, 10/10 total passing).
+- [x] Add debug mode to visualize colliders and rays. — Completed 2026-03-10: Added `src/js/debug.js` with BoxHelper wireframes for colliders, Box3Helper for interactable bounds, ArrowHelper for interaction ray, FPS/position counter, toggleable via `?debug=1` or F3.
+- [x] Create JSON-driven content schema for exhibits and rooms. — Completed 2026-03-10: Added `src/js/exhibits.js` with exhibit data (id, room, type, title, description, color, wall, link, tags) and lookup functions (`getExhibits`, `getExhibitById`, `getExhibitsByRoom`).
+- [x] Add framed artwork display system (image + metadata). — Completed 2026-03-10: Added `src/js/exhibitFrames.js` that creates framed colored panels on museum walls from exhibit data, with ExtrudeGeometry frame border, title plate, and per-wall positioning/rotation.
+- [x] Add exhibit information overlay panels (HTML accessible). — Completed 2026-03-10: Added `src/js/exhibitModal.js` with accessible dialog overlay showing title, description, link, and tags. Focus trap, ESC close, backdrop click close.
+- [x] Add modal overlay with detailed exhibit content (focus trap). — Completed 2026-03-10: Exhibit modal with focus trap, ARIA dialog, keyboard navigation. Opens on E-key interaction with any exhibit. Added `tests/exhibit.spec.js` (3 new tests, 13/13 total passing).
+- [x] Implement click / 'E' to interact action mapping. — Completed 2026-03-10: Added E keybinding, interact action in player, touch interact button, interactaction event.
+- [x] Add hover/focus indicators for interactive objects. — Completed 2026-03-10: Emissive highlight on targeted mesh via interacttargetchange event.
+- [x] Add hover tooltip and keyboard hint UI. — Completed 2026-03-10: "Press E — {label}" tooltip in HUD crosshair area.
 
 ---
 

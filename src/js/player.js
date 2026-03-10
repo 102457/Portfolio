@@ -5,15 +5,23 @@ import { getActionForCode } from './keybindings.js';
 
 export function initPlayer(camera, domElement) {
   const controls = new PointerLockControls(camera, domElement || document.body);
+  controls.pointerSpeed = 0.8; // slightly reduce sensitivity for smoother feel
   let locked = false;
 
   // Movement state
-  const move = { forward: false, backward: false, left: false, right: false, sprint: false, rotateLeft: false, rotateRight: false };
+  const move = { forward: false, backward: false, left: false, right: false, sprint: false, rotateLeft: false, rotateRight: false, interact: false };
   const allowKeyboardUnpacked = true; // accessibility: allow keyboard navigation even when pointer not locked
   const rotationSpeed = 2.6; // radians/sec for keyboard rotation
   const velocity = new THREE.Vector3();
   const desiredVelocity = new THREE.Vector3();
   const direction = new THREE.Vector3();
+
+  // Interaction raycaster
+  const interactRaycaster = new THREE.Raycaster();
+  interactRaycaster.far = 3.0; // meters — interaction reach
+  const interactDir = new THREE.Vector3();
+  let currentTarget = null; // current interactable being looked at
+  let prevInteract = false; // for rising-edge detection
 
   // Gamepad support
   let gamepadConnected = false;
@@ -45,6 +53,12 @@ export function initPlayer(camera, domElement) {
 
   // Platform attachment (moving platforms and rotating platforms stability)
   let attachedPlatform = null;
+
+  // Head-bob — subtle oscillation while walking
+  let headBobEnabled = true;
+  let headBobTime = 0;
+  const headBobFrequency = 8; // cycles per second
+  const headBobAmplitude = 0.025; // meters
   const lastPlatformPos = new THREE.Vector3();
   // temporary landing candidate for this frame
   let landingPlatform = null;
@@ -88,6 +102,7 @@ export function initPlayer(camera, domElement) {
       case 'rotateLeft': move.rotateLeft = !!pressed; break;
       case 'rotateRight': move.rotateRight = !!pressed; break;
       case 'sprintHold': move.sprint = !!pressed; break;
+      case 'interact': move.interact = !!pressed; break;
       case 'crouchHold':
         targetHeight = pressed ? crouchHeight : standHeight;
         emitCrouchChange(!!pressed);
@@ -161,6 +176,7 @@ export function initPlayer(camera, domElement) {
         targetHeight = (targetHeight === crouchHeight) ? standHeight : crouchHeight;
         emitCrouchChange(targetHeight === crouchHeight);
         break;
+      case 'interact': move.interact = true; break;
       case 'runToggle':
         runLock = !runLock;
         emitRunLockChange();
@@ -188,6 +204,7 @@ export function initPlayer(camera, domElement) {
       case 'rotateLeft': move.rotateLeft = false; break;
       case 'rotateRight': move.rotateRight = false; break;
       case 'sprintHold': move.sprint = false; break;
+      case 'interact': move.interact = false; break;
       case 'crouchHold':
         targetHeight = standHeight;
         emitCrouchChange(false);
@@ -273,6 +290,7 @@ export function initPlayer(camera, domElement) {
       prevTouchJump = !!tc.jump;
 
       move.sprint = move.sprint || !!tc.sprint;
+      move.interact = move.interact || !!tc.interact;
     }
 
     if (direction.lengthSq() > 0) {
@@ -492,6 +510,11 @@ export function initPlayer(camera, domElement) {
       controls.getObject().rotation.y -= dir * rotationSpeed * delta;
     }
 
+    // UI-safe camera bounds — keep player inside museum walls
+    const pos = controls.getObject().position;
+    pos.x = Math.max(-19.65, Math.min(19.65, pos.x));
+    pos.z = Math.max(-23.65, Math.min(15.65, pos.z));
+
     // Vertical physics -- integrate vertical velocity and apply to camera Y
     verticalVelocity += gravity * delta;
     const newY = controls.getObject().position.y + verticalVelocity * delta;
@@ -563,18 +586,53 @@ export function initPlayer(camera, domElement) {
         }
       }
     }
+
+    // Head-bob effect — apply subtle vertical oscillation while walking on ground
+    if (headBobEnabled && onGround && velocity.lengthSq() > 0.5) {
+      headBobTime += delta * headBobFrequency;
+      controls.getObject().position.y += Math.sin(headBobTime * Math.PI * 2) * headBobAmplitude;
+    } else {
+      // Smoothly decay bob phase so it doesn't stop mid-bounce
+      headBobTime *= 0.9;
+    }
   }
 
-  // expose a small API
+  function updateInteractionRaycast() {
+    const interactables = (window.appState && Array.isArray(window.appState.interactables)) ? window.appState.interactables : [];
+    if (!interactables.length) {
+      if (currentTarget) { currentTarget = null; window.dispatchEvent(new CustomEvent('interacttargetchange', { detail: { target: null } })); }
+      return;
+    }
+    camera.getWorldDirection(interactDir);
+    interactRaycaster.set(camera.position, interactDir);
+    const meshes = interactables.map(i => i.mesh);
+    const hits = interactRaycaster.intersectObjects(meshes, false);
+    let newTarget = null;
+    if (hits.length) {
+      const hitMesh = hits[0].object;
+      newTarget = interactables.find(i => i.mesh === hitMesh) || null;
+    }
+    if (newTarget !== currentTarget) {
+      currentTarget = newTarget;
+      window.dispatchEvent(new CustomEvent('interacttargetchange', { detail: { target: currentTarget } }));
+    }
+    // Rising-edge interact press
+    if (move.interact && !prevInteract && currentTarget) {
+      window.dispatchEvent(new CustomEvent('interactaction', { detail: { target: currentTarget } }));
+    }
+    prevInteract = move.interact;
+  }
   const api = {
     lock() { controls.lock(); },
     unlock() { controls.unlock(); },
     isLocked() { return locked || !!window.__FORCE_LOCKED; },
     getControls() { return controls; },
-    update,
+    update(delta) { update(delta); updateInteractionRaycast(); },
     setActionState,
-    getStatus() { return { stamina, maxStamina, runLock, onGround, crouched: targetHeight === crouchHeight, gamepadConnected }; },
-    toggleRunLock() { runLock = !runLock; emitRunLockChange(); }
+    getCurrentTarget() { return currentTarget; },
+    getStatus() { return { stamina, maxStamina, runLock, onGround, crouched: targetHeight === crouchHeight, gamepadConnected, currentTarget, headBob: headBobEnabled }; },
+    toggleRunLock() { runLock = !runLock; emitRunLockChange(); },
+    setHeadBob(on) { headBobEnabled = !!on; }
   };
 
   // show hint initially

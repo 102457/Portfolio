@@ -12,7 +12,8 @@ const DEFAULTS = {
   sprintHold: 'ShiftLeft',
   runToggle: 'KeyR',
   rotateLeft: 'KeyQ',
-  rotateRight: 'KeyE'
+  rotateRight: 'KeyF',
+  interact: 'KeyE'
 };
 
 let mapping = { ...DEFAULTS };

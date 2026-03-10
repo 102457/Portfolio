@@ -78,10 +78,17 @@ function buildSettingsModal() {
   modal.id = 'settingsModal';
   modal.className = 'overlay settings-modal hidden';
   modal.setAttribute('role','dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-labelledby', 'settingsModalTitle');
   modal.innerHTML = `
     <div class="overlay-inner">
-      <h2>Settings</h2>
+      <h2 id="settingsModalTitle">Settings</h2>
       <div id="keybindingsList" class="keybindings-list"></div>
+      <div class="settings-options" style="margin-top:12px;">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" id="headBobToggle" checked /> Head-bob effect
+        </label>
+      </div>
       <div style="display:flex;gap:12px;margin-top:12px;justify-content:flex-end;">
         <button id="resetBindings" class="btn-secondary">Reset</button>
         <button id="closeSettings" class="btn-primary">Close</button>
@@ -116,7 +123,16 @@ function buildSettingsModal() {
   render();
 
   modal.querySelector('#resetBindings').addEventListener('click', () => { resetToDefaults(); render(); });
-  modal.querySelector('#closeSettings').addEventListener('click', () => { modal.classList.add('hidden'); });
+  modal.querySelector('#closeSettings').addEventListener('click', () => { modal.classList.add('hidden'); modal.setAttribute('aria-hidden', 'true'); });
+
+  const headBobCheck = modal.querySelector('#headBobToggle');
+  if (headBobCheck) {
+    headBobCheck.addEventListener('change', () => {
+      if (window.player && window.player.setHeadBob) {
+        window.player.setHeadBob(headBobCheck.checked);
+      }
+    });
+  }
 
   return modal;
 }
@@ -174,3 +190,24 @@ if (appEl) {
     }
   });
 }
+
+// --- Onboarding hints for first-time users ---
+(function initOnboard() {
+  const KEY = 'portfolio_onboarded';
+  if (localStorage.getItem(KEY)) return;
+  const hintsEl = document.getElementById('onboardHints');
+  if (!hintsEl) return;
+
+  // Show hints once pointer lock is obtained for the first time
+  function onLock() {
+    hintsEl.classList.remove('hidden');
+    localStorage.setItem(KEY, '1');
+    // Fade out after 8 seconds
+    setTimeout(() => {
+      hintsEl.classList.add('fade-out');
+      setTimeout(() => hintsEl.classList.add('hidden'), 1600);
+    }, 8000);
+    window.removeEventListener('pointerlockchange', onLock);
+  }
+  document.addEventListener('pointerlockchange', onLock);
+})();
